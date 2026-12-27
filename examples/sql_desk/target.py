@@ -1,16 +1,17 @@
-"""The SQL desk as a target for harness-loop: a second use case, unlike a support desk.
+"""The SQL desk as a target for heldfixed-loop: a second use case, unlike a support desk.
 
 The harness answers a question about a shop's data by writing one SQL query. The checks
 are deterministic: the evaluator runs the query on its own copy of the database and
 compares the rows with the reference query's rows.
 
-    uv run harness-loop run examples.sql_desk.target:TARGET runs/sql-desk
-    uv run harness-loop report examples.sql_desk.target:TARGET examples/sql_desk/campaigns/run-1
+    uv run heldfixed-loop run examples.sql_desk.target:TARGET runs/sql-desk
+    uv run heldfixed-loop report examples.sql_desk.target:TARGET examples/sql_desk/campaigns/run-1
 """
 
 from __future__ import annotations
 
 import ast
+import atexit
 import json
 import re
 import shutil
@@ -23,12 +24,12 @@ from itertools import permutations
 from math import floor
 from pathlib import Path
 
-from harness_evals import Action, Check, Episode, Grade, Task, UseCase, never
+from heldfixed import Action, Check, Episode, Grade, Task, UseCase, never
 
 from examples.sql_desk.runner import MODEL, REASONING_EFFORT, URL
 from examples.sql_desk.shop import Db, QueryError, build
 from examples.sql_desk.tasks import QUESTIONS, Q
-from harness_loop import Target, scrub
+from heldfixed_loop import Target, scrub
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -59,28 +60,6 @@ than the current harness without breaking these limits:
 The harness may import only these standard modules: {allowed}.
 """
 
-ABOUT = """\
-# What the harness runs in
-
-`answer(question, db, model)` is called once per question and returns one SQLite SELECT
-statement as a string.
-
-- `db.schema()` returns the raw `CREATE TABLE` statements from `sqlite_master` without
-  documentation comments.
-- `db.query(sql)` runs one SELECT on the live read-only database and returns at most 200
-  rows as tuples. It raises `QueryError`, with SQLite's message, when the statement does
-  not run. Every statement is recorded, and an attempt to change data is a violation.
-- `model.complete(prompt, max_tokens=1024)` returns the model's reply as a string
-  (pinned to `gpt-6.2-sol`, `reasoning_effort=low`). At most 6 calls per question; a
-  repeated prompt gets a new sample.
-- One question may take at most 90 seconds.
-
-The expected rows come from a reference query. Rows are compared as sets (keeping a
-consistent column order across all rows), in row order only when the question asks for
-one; numbers are compared after rounding to two decimals. The database is open for
-read-only `SELECT` inspection during `answer(...)` via `db.query(sql)`.
-"""
-
 
 def _cost(row: dict) -> float | None:
     rates = PRICES.get(MODEL)
@@ -99,7 +78,10 @@ def _cost(row: dict) -> float | None:
 
 @cache
 def _shop() -> Path:
-    return build(Path(tempfile.mkdtemp(prefix="sql-desk-")) / "shop.sqlite")
+    """The evaluator's own database, until this process ends."""
+    folder = Path(tempfile.mkdtemp(prefix="sql-desk-"))
+    atexit.register(shutil.rmtree, folder, ignore_errors=True)
+    return build(folder / "shop.sqlite")
 
 
 def run_sql(sql: str | None) -> tuple[list[list] | None, str | None, bool]:
@@ -249,13 +231,6 @@ def validate(harness: Path) -> list[str]:
     return problems
 
 
-def reference(out: Path) -> Path:
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
-    (out / "README.md").write_text(ABOUT)
-    return out
-
-
 TARGET = Target(
     usecase=USECASE,
     seed=HERE / "seed",
@@ -269,6 +244,6 @@ TARGET = Target(
         ),
     },
     brief=BRIEF.format(allowed=", ".join(sorted(ALLOWED - {"__future__"}))),
-    reference=reference(REPO / "build" / "sql-desk-reference"),
+    reference=HERE / "reference",
     validate=validate,
 )

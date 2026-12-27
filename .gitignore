@@ -4,7 +4,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+.skylos/
 dist/
-build/
 runs/
 .env*

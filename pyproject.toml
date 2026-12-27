@@ -1,40 +1,74 @@
 [project]
-name = "harness-loop"
-version = "0.4.1"
-description = "Improve an agent harness in a closed loop with the model held fixed: a program proposes a change, harness-evals scores it, a rule keeps or drops it."
+name = "heldfixed-loop"
+version = "0.5.0"
+description = "Improve an agent harness in a closed loop with the model held fixed: a program proposes a change, heldfixed scores it, a rule keeps or drops it."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Slava Dubrov" }]
 requires-python = ">=3.12"
-# PyPI has a different package named harness-evals.
-dependencies = [
-    "harness-evals @ git+https://github.com/slavadubrov/harness-evals@df614932c37795cf7795bd58f374e858610e10cd",
+dependencies = ["heldfixed>=0.10,<0.11"]
+keywords = ["agents", "evaluation", "harness", "llm", "optimization"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
 ]
 
 [project.scripts]
-harness-loop = "harness_loop.cli:main"
+heldfixed-loop = "heldfixed_loop.cli:main"
 
 [project.urls]
-Source = "https://github.com/slavadubrov/harness-loop-public"
+Homepage = "https://github.com/slavadubrov/heldfixed-loop"
+Documentation = "https://github.com/slavadubrov/heldfixed-loop/tree/main/docs"
+Changelog = "https://github.com/slavadubrov/heldfixed-loop/blob/main/CHANGELOG.md"
+Issues = "https://github.com/slavadubrov/heldfixed-loop/issues"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.6"]
+dev = ["pyrefly", "pytest>=8.3", "pytest-xdist", "ruff>=0.6", "skylos"]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.hatch.metadata]
-allow-direct-references = true
+[tool.hatch.build.targets.sdist]
+include = ["src", "docs", "CHANGELOG.md"]  # the tests need the example, which is large
+
+[tool.uv]
+exclude-newer = "7 days"
+exclude-newer-package = { heldfixed = false }  # the author's own package
+
+[tool.uv.sources]
+heldfixed = { git = "https://github.com/slavadubrov/heldfixed", rev = "1617153227796b38ade7f93042e5745cb3590c40" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
 # Saved campaigns hold candidates exactly as an improver wrote them.
-extend-exclude = ["examples/sql_desk/campaigns", "build"]
+extend-exclude = ["examples/sql_desk/campaigns"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pyrefly]
+project-includes = ["src", "tests", "examples/sql_desk/*.py", "examples/sql_desk/seed", "docs"]
+search-path = ["src", "tests", "."]
+python-version = "3.12"
+
+# The tests carry no annotations, so check their imports and not every None in a body.
+[[tool.pyrefly.sub-config]]
+matches = "tests/**"
+check-unannotated-defs = false

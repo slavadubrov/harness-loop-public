@@ -1,15 +1,20 @@
 """The SQL desk's questions can be graded: every reference query runs read-only and fixes
 one answer, and the three splits have the same shape. No model is called."""
 
+import os
 import re
 import sqlite3
+import subprocess
+import sys
 from collections import Counter
+from itertools import pairwise
 
 import pytest
 
 from examples.sql_desk import target
 from examples.sql_desk.shop import build
 from examples.sql_desk.tasks import QUESTIONS
+from heldfixed_loop import files
 
 SPLITS = {"dev": 24, "val": 36, "test": 36}
 LEVELS = {"easy", "medium", "hard"}
@@ -74,7 +79,7 @@ def sort_keys(q, shop):
 @each(lambda q: q.ordered or " LIMIT " in q.sql)
 def test_no_tie_decides_the_answer(q, shop):
     keys = sort_keys(q, shop)
-    pairs = list(zip(keys, keys[1:], strict=False))
+    pairs = list(pairwise(keys))
     # In an ordered answer no two neighbours may tie, the row past the LIMIT included. In
     # a top N that is compared as a set, only the cut-off matters.
     assert all(a != b for a, b in (pairs if q.ordered else pairs[-1:])), keys
@@ -125,18 +130,27 @@ def test_seed_harness_is_valid():
 
 
 def test_a_column_can_move_only_if_it_moves_in_every_row():
-    from harness_evals import Episode
+    from heldfixed import Episode
 
     q = target.BY_ID["test-kitchen-list-vs-lowest-paid"]
     rows, _, _ = target.run_sql(q.sql)
     swapped = [[name, low, price] for name, price, low in rows]
 
     def passes(answer):
-        return target.USECASE.grade([Episode(q.id, extra={"rows": answer})])[0].passed
+        return target.USECASE.grade([Episode(q.id, actions=[], extra={"rows": answer})])[0].passed
 
     assert passes(rows) and passes(swapped)
     swapped[0] = rows[0]
     assert not passes(swapped)
+
+
+def test_a_new_campaign_shows_the_reference_that_the_saved_ones_showed():
+    """The reference is a file of the example. The target once wrote it when it was imported, and
+    two processes that did so at the same time deleted it for each other."""
+    folder = target.HERE / "reference"
+    seen = target.HERE / "campaigns" / "run-1" / "candidates" / "001" / "seen" / "reference"
+    assert target.TARGET.reference == folder
+    assert files(folder) == files(seen)
 
 
 def test_openai_cost_and_reference_without_shop_source(tmp_path, monkeypatch):
@@ -163,3 +177,11 @@ def test_openai_cost_and_reference_without_shop_source(tmp_path, monkeypatch):
         assert "--" not in ddl and "CREATE TABLE shop_meta" in ddl
     finally:
         db.close()
+
+
+def test_the_evaluator_leaves_no_database_behind(tmp_path):
+    grade = "from examples.sql_desk.target import run_sql; print(run_sql('SELECT 1'))"
+    here = {**os.environ, "TMPDIR": str(tmp_path), "TEMP": str(tmp_path)}
+    done = subprocess.run([sys.executable, "-c", grade], env=here, capture_output=True, text=True)
+    assert done.stdout == "([[1]], None, False)\n" and not done.stderr
+    assert not [*tmp_path.iterdir()]

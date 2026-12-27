@@ -287,7 +287,7 @@ class Model:
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.api_key or 'local'}",
         }
-        payload = json.dumps(body).encode()
+        payload, reply = json.dumps(body).encode(), {}
         for attempt in range(3):
             if self.deadline is not None and time.perf_counter() > self.deadline:
                 raise TimeoutError("question time limit exceeded")
