@@ -46,9 +46,11 @@ def test_the_python_runs(name, tmp_path, monkeypatch):
     if name == "README.md":
         harness = tmp_path / "harness"
         harness.mkdir()
-        (harness / "agent.py").write_text("import sys\nprint(sys.argv[1][::-1])")
+        code = "import json, sys\nprint(json.dumps({'reply': sys.argv[1][::-1], 'cost_usd': 0.01}))"
+        (harness / "agent.py").write_text(code)
         [episode] = here["TARGET"].adapter(harness)(usecase().tasks[1:2], 0)
-        assert called and episode.reply == "enots\n" and episode.error is None
+        assert called and episode.reply == "enots" and episode.error is None
+        assert episode.cost_usd == 0.01  # --max-usd needs it
         (harness / "agent.py").write_text("raise SystemExit('no key')")
         [episode] = here["TARGET"].adapter(harness)(usecase().tasks[1:2], 0)
         assert episode.error == "exit code 1: no key\n"

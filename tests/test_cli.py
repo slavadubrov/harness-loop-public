@@ -79,6 +79,7 @@ def test_run_exits_with_1_when_a_failure_stopped_the_campaign(folder, capsys):
         (["report", "./word_target.py", "out"], "write module:NAME"),
         (["run", "word_target:TARGET", "out", "--improver", "true", "--level", "95"], "level"),
         (["run", "word_target:TARGET", "out", "--improver", "no-such-agent"], "no-such-agent"),
+        (["run", "word_target:TARGET", "out", "--improver", ""], "the improver's command is empty"),
     ],
 )
 def test_an_error_is_one_line(argv, message):

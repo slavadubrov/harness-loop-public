@@ -26,7 +26,7 @@ def workspace(tmp_path):
 def claude(tmp_path, monkeypatch):
     """Puts a program named claude first on the PATH. It edits the harness and prints a reply."""
 
-    def install(reply: dict, status: int = 0) -> None:
+    def install(reply: dict | list, status: int = 0) -> None:
         program = tmp_path / "bin" / "claude"
         program.parent.mkdir(exist_ok=True)
         lines = (EDIT, "import sys", f"print({json.dumps(reply)!r})", f"sys.exit({status})")
@@ -60,6 +60,22 @@ def test_claude_code_at_its_limit_has_failed(workspace, claude):
     claude({"is_error": True, "result": "over the budget", "total_cost_usd": 2.1}, status=1)
     p = claude_code()(workspace)
     assert p.error == "over the budget" and p.cost_usd == 2.1
+
+
+def test_claude_code_that_stopped_early_has_failed_without_is_error(workspace, claude):
+    # The documentation does not promise is_error for these.
+    claude({"subtype": "error_max_budget_usd", "errors": ["over $2"], "total_cost_usd": 2.1})
+    p = claude_code()(workspace)
+    assert p.error == "over $2" and p.cost_usd == 2.1
+    claude({"subtype": "error_max_turns"})
+    assert "error_max_turns" in claude_code()(workspace).error
+
+
+def test_claude_code_with_the_verbose_setting_prints_every_message(workspace, claude):
+    # Seen with Claude Code 2.1.358 and "verbose": true in the user's settings.
+    claude([{"type": "system"}, {"type": "result", "subtype": "success", "total_cost_usd": 0.4}])
+    p = claude_code()(workspace)
+    assert p.error is None and p.cost_usd == 0.4
 
 
 def test_a_campaign_continues_with_another_limit_or_version_of_claude(claude):
@@ -161,6 +177,11 @@ def test_an_improver_may_return_nothing(tmp_path):
     out = tmp_path / "run"
     r = campaign(target(tmp_path), lambda ws: write(REVERSE, "")(ws / "harness") or None, out)
     assert r["final"] == "001" and r["spent"]["improver_unknown"] == 1
+
+
+def test_an_improver_that_returns_something_else_has_failed(tmp_path):
+    r = campaign(target(tmp_path), lambda ws: "a note", tmp_path / "run", trials=ONCE)
+    assert not r["finished"] and "an improver returns a Proposal, not 'a note'" in r["stopped"]
 
 
 def test_a_starting_harness_that_validate_refuses_is_named_before_any_run(tmp_path):

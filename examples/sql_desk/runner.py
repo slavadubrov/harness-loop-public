@@ -76,6 +76,7 @@ def main(harness: str, tasks: str, out: str, trial: str) -> None:
             "id": task["id"],
             "sql": sql if isinstance(sql, str) else None,
             "error": error,
+            "provider_failed": model.provider_failed,
             "log": db.log,
             "latency_s": time.perf_counter() - began,
             "calls": model.calls,

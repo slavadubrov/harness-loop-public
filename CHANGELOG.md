@@ -26,7 +26,11 @@ Changed:
   `adopt`, and its report now says `inconclusive`.
 - A run that the provider broke is repeated after 10 seconds, 1 minute and 10 minutes. Then the
   campaign stops, and the same call continues it. Before, such a run counted as failed after one
-  more try at once, so an outage could end a campaign and use up its test tasks.
+  more try at once, so an outage could end a campaign and use up its test tasks. When an adapter
+  cannot tell an outage from a harness that fails, the starting harness shows it.
+- With a latency objective, the current harness runs next to each candidate on the development tasks
+  too, and not only on the validation tasks.
+- `max_usd` is refused when no run reports its cost. Before, such runs counted as free.
 - An improver that reaches its spending limit, its time limit or its number of steps has failed, and
   its unfinished change is not scored.
 - `campaign` checks more before it spends anything: its settings, the target, the program or the
@@ -37,17 +41,19 @@ Changed:
 Fixed:
 
 - Files that a harness wrote while it ran, such as a log, stayed in its folder. The next improver
-  could read validation inputs there. Now every set of runs gets a new copy of the harness.
+  could read validation inputs there. Now every trial gets a new copy of the harness, outside the
+  folder of the campaign.
 - The noise check stopped campaigns in which nothing was wrong: 8% of them with 36 validation tasks
   and 5 runs, and 26% with 100 tasks and 3 runs. It also missed large differences when a gate, a
   guardrail or one task spoke against the better run. It now compares the passed runs of all tasks,
-  at a level where chance stops about 1 campaign in 500.
-- A candidate that does not load, for example because of a syntax error, could stop a campaign for
-  good. It now fails its runs, and the campaign goes on.
+  and chance alone stops at most about 1 campaign in 200.
+- A candidate that does not load, that calls `sys.exit()`, or whose reply is not text could stop a
+  campaign for good. It now fails its runs, and the campaign goes on.
 - After an interruption, `scripted` started again with its first step, and a campaign with Claude
   Code did not continue after an update of Claude Code.
 - A proposal that could not be saved, for example because the improver had deleted `harness/`, was
   lost, and its cost was not counted.
+- With `"verbose": true` in the settings of Claude Code, its proposals were paid for and then lost.
 - A frontier over several campaigns dropped harnesses when two folders had the same name, and with
   `--split val` it marked harnesses that miss a gate.
 - The README called `openai_agent(step_budget_usd=...)`. The argument is `budget_usd`. The code and

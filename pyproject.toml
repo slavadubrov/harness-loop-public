@@ -47,7 +47,7 @@ exclude-newer = "7 days"
 exclude-newer-package = { heldfixed = false }  # the author's own package
 
 [tool.uv.sources]
-heldfixed = { git = "https://github.com/slavadubrov/heldfixed", rev = "1617153227796b38ade7f93042e5745cb3590c40" }
+heldfixed = { git = "https://github.com/slavadubrov/heldfixed", rev = "67bc187cbcde0f0a2eefd9d3c6b7d3ccb9d9ab0d" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

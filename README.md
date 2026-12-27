@@ -30,6 +30,7 @@ Give the tasks of a [use case](https://github.com/slavadubrov/heldfixed#use-it) 
 `val` and `test`, and put the harness in a folder of its own. Describe both in `my_target.py`:
 
 ```python
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -46,8 +47,11 @@ def adapter(harness: Path):
         for task in tasks:
             command = [sys.executable, "agent.py", task.input]
             done = subprocess.run(command, cwd=harness, capture_output=True, text=True)
-            failed = f"exit code {done.returncode}: {done.stderr}" if done.returncode else None
-            yield Episode(task.id, reply=done.stdout, error=failed)
+            if done.returncode:  # a failed run
+                yield Episode(task.id, error=f"exit code {done.returncode}: {done.stderr}")
+            else:  # agent.py prints {"reply": "...", "cost_usd": 0.01}
+                answer = json.loads(done.stdout)
+                yield Episode(task.id, reply=answer["reply"], cost_usd=answer["cost_usd"])
 
     return run_tasks
 
@@ -61,7 +65,9 @@ TARGET = Target(
 )
 ```
 
-Then start a campaign, and read what it did:
+The guide says
+[what an adapter returns](https://github.com/slavadubrov/heldfixed-loop/blob/main/docs/guide.md#what-the-adapter-returns)
+when the provider fails. Then start a campaign, and read what it did:
 
 ```bash
 heldfixed-loop run my_target:TARGET runs/first --backend claude --max-usd 20
@@ -77,7 +83,7 @@ from heldfixed_loop import campaign, claude_code
 
 result = campaign(TARGET, claude_code("sonnet", budget_usd=2.0), "runs/first", max_usd=20.0)
 print(result["stopped"], result["final"])
-if result["finished"]:  # an outage or a failed improver leaves the test tasks unscored
+if result["finished"]:  # an outage or a failed improver stops it before the test tasks
     print(result["test"]["000"]["success"], result["test"][result["final"]]["success"])
 ```
 

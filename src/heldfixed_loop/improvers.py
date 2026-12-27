@@ -38,6 +38,8 @@ def _program(
     argv: Sequence[str], timeout: float
 ) -> Callable[[Path], subprocess.CompletedProcess[str]]:
     """A program to run in a workspace. A missing one is an error before a campaign starts."""
+    if not argv:
+        raise ValueError("the improver's command is empty")
     found = shutil.which(argv[0])
     if found is None:
         raise FileNotFoundError(f"no program {argv[0]!r} to run as the improver")
@@ -73,7 +75,7 @@ CLAUDE_FLAGS = (
 
 
 def claude_code(
-    model: str = "sonnet", *, budget_usd: float = 2.0, timeout: float = 1200.0
+    model: str = "sonnet", *, budget_usd: float = 1.5, timeout: float = 1200.0
 ) -> Improver:
     """Claude Code, headless and restricted, as the improver. ``budget_usd`` caps one
     proposal; the cost it reports is what the calls cost at list price."""
@@ -87,6 +89,16 @@ def claude_code(
         except json.JSONDecodeError:
             detail = scrub((r.stderr or r.stdout).strip())[-500:]
             return Proposal(error=detail or f"no JSON response (exit {r.returncode})")
+        if isinstance(reply, list):  # the user's "verbose" setting: the result is the last message
+            reply = reply[-1]
+        ended = reply.get("subtype", "success")  # or the limit that it reached
+        failed = r.returncode or reply.get("is_error") or ended != "success"
+        why = (
+            reply.get("result")
+            or "; ".join(reply.get("errors") or [])
+            or r.stderr.strip()
+            or f"Claude Code ended with {ended} and exit code {r.returncode}"
+        )
         return Proposal(
             cost_usd=reply.get("total_cost_usd"),
             model=", ".join(reply.get("modelUsage") or {}) or model,
@@ -94,12 +106,7 @@ def claude_code(
                 f"{d.get('tool_name')} {json.dumps(local(d.get('tool_input'), workspace))}"
                 for d in reply.get("permission_denials") or []
             ],
-            error=(
-                scrub(str(reply.get("result") or r.stderr).strip())[-500:]
-                or f"Claude Code failed (exit {r.returncode})"
-            )
-            if r.returncode or reply.get("is_error")
-            else None,
+            error=scrub(str(why))[-500:] if failed else None,
         )
 
     return Described(propose, {"kind": "claude-code", "model": model})

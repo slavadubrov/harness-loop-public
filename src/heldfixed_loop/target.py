@@ -56,5 +56,5 @@ def problems(target: Target, harness: Path) -> list[str]:
         return []
     try:
         return list(target.validate(harness))
-    except Exception as exc:
+    except (Exception, SystemExit) as exc:  # it may load the code of the candidate
         return [f"validate raised {exc!r}"]

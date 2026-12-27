@@ -13,7 +13,6 @@ from __future__ import annotations
 import ast
 import atexit
 import json
-import re
 import shutil
 import statistics
 import subprocess
@@ -40,7 +39,6 @@ PRICES: dict[str, tuple[float, float, float, float]] = {
     "gpt-6.2-sol": (2e-6, 1e-7, 2.5e-6, 1e-5),
     "gpt-6.1-terra": (1e-6, 5e-8, 1.25e-6, 5e-6),
 }
-INFRA = re.compile(r"HTTP (?:429|5\d\d)|connection error|TimeoutError", re.I)
 ALLOWED = {"__future__", "collections", "dataclasses", "datetime", "difflib", "functools"}
 ALLOWED |= {"itertools", "json", "math", "re", "string", "textwrap", "typing"}
 
@@ -189,7 +187,8 @@ def adapter(harness: Path):
                         model_calls=row["calls"],
                         models=[MODEL],
                         error=row["error"],
-                        infra_error=bool(row["error"] and INFRA.search(row["error"])),
+                        # The client knows it. The text of an error comes from the harness.
+                        infra_error=bool(row["error"] and row["provider_failed"]),
                         extra={
                             "rows": rows,
                             "sql_error": sql_error,

@@ -8,6 +8,7 @@ and enum codes live in the database itself rather than in documentation comments
 
 from __future__ import annotations
 
+import http.client
 import json
 import random
 import sqlite3
@@ -267,6 +268,7 @@ class Model:
         self.cache_write_tokens = 0
         self.output_tokens = 0
         self.reasoning_tokens = 0
+        self.provider_failed = False  # the last request got no reply, and not by its own fault
 
     def complete(self, prompt: str, max_tokens: int = 1024) -> str:
         """The model's reply to one prompt."""
@@ -288,7 +290,7 @@ class Model:
             "Authorization": f"Bearer {self.api_key or 'local'}",
         }
         payload, reply = json.dumps(body).encode(), {}
-        for attempt in range(3):
+        for wait in (1.0, 2.0, 0.0):  # no wait after the last attempt
             if self.deadline is not None and time.perf_counter() > self.deadline:
                 raise TimeoutError("question time limit exceeded")
             request = urllib.request.Request(
@@ -297,17 +299,18 @@ class Model:
             try:
                 with urllib.request.urlopen(request, timeout=90) as response:
                     reply = json.load(response)
+                self.provider_failed = False
                 break
             except urllib.error.HTTPError as exc:
-                if exc.code in (429, 500, 502, 503, 504) and attempt < 2:
-                    time.sleep(1.0 * (attempt + 1))
-                    continue
-                raise RuntimeError(f"HTTP {exc.code} from model endpoint") from None
-            except urllib.error.URLError as exc:
-                if attempt < 2:
-                    time.sleep(1.0 * (attempt + 1))
-                    continue
-                raise RuntimeError(f"connection error: {exc.reason}") from None
+                why = f"HTTP {exc.code} from model endpoint"
+                if exc.code not in (429, 500, 502, 503, 504):  # a prompt that is too long
+                    raise RuntimeError(why) from None
+            except (OSError, http.client.HTTPException) as exc:
+                why = f"connection error: {getattr(exc, 'reason', exc)}"
+            self.provider_failed = True
+            if not wait:
+                raise RuntimeError(why)
+            time.sleep(wait)
         usage = reply.get("usage") or {}
         prompt_details = usage.get("prompt_tokens_details") or {}
         completion_details = usage.get("completion_tokens_details") or {}

@@ -2,6 +2,7 @@ import importlib.util
 import json
 import re
 import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from heldfixed_loop import (
     Proposal,
     Target,
     campaign,
+    command,
     files,
     patch,
     read_ledger,
@@ -487,10 +489,6 @@ def test_interrupted_baseline_reuses_any_completed_split(tmp_path):
 
 
 def test_silent_command_failure_pauses_before_test(tmp_path):
-    import sys
-
-    from heldfixed_loop import command
-
     out = tmp_path / "run"
     failed = command([sys.executable, "-c", "raise SystemExit(3)"])
     r = campaign(target(tmp_path), failed, out, patience=1)
@@ -512,15 +510,11 @@ def test_campaign_budget_counts_noise_and_final_test(tmp_path):
     assert r["spent"]["eval_usd"] == pytest.approx(0.030)
 
 
-def test_resume_refuses_changed_screen_improver_and_seed(tmp_path):
-    from heldfixed_loop import command
-
+def test_resume_refuses_a_changed_screen_and_seed(tmp_path):
     t, out = target(tmp_path), tmp_path / "run"
     campaign(t, scripted([]), out, test=False)
     with pytest.raises(ValueError, match="screen"):
         campaign(t, scripted([]), out, screen=False)
-    with pytest.raises(ValueError, match="improver"):
-        campaign(t, command(["true"]), out)
     (t.seed / "harness.py").write_text(REVERSE)
     with pytest.raises(ValueError, match="seed"):
         campaign(t, scripted([]), out)
@@ -664,16 +658,28 @@ def test_a_cost_campaign_adopts_a_cheaper_harness_and_drops_one_that_loses_succe
 
 
 def test_a_latency_campaign_runs_the_base_again_next_to_each_candidate(tmp_path):
+    slow = []
+
+    def adapt(harness: Path):
+        def run_tasks(tasks, trial):
+            for e in adapter(harness)(tasks, trial):
+                slow.extend([1] * is_candidate(harness, "001"))  # the provider, from then on
+                yield replace(e, latency_s=e.latency_s * (4 if slow else 1))
+
+        return run_tasks
+
     t = target(tmp_path)
+    t.adapter = adapt
     start = start_at(tmp_path, priced(REVERSE, 0.001, latency=0.5))
     out, n = tmp_path / "run", {"dev": 1, "val": 1, "test": 1}
     steps = [write(priced(REVERSE, 0.001, latency=0.2), "faster")]
     campaign(t, scripted(steps), out, trials=n, objective="latency_p95", seed=start)
     row = read_ledger(out)[1]
     assert row["decision"] == "adopt" and row["reasons"][0].startswith("latency_p95 is lower")
-    again = out / "candidates" / "001" / "val-base"
-    assert json.loads((again / "manifest.json").read_text())["harnesses"] == ["000"]
-    assert row["eval"]["episodes"] == 6 + 8 + 8  # dev, val and the base's val again
+    for split in ("dev", "val"):
+        again = out / "candidates" / "001" / f"{split}-base"
+        assert json.loads((again / "manifest.json").read_text())["harnesses"] == ["000"]
+    assert row["eval"]["episodes"] == 2 * (6 + 8)  # the candidate and the base
     assert regrade(t.usecase, out)["entries"][1]["agrees"]
 
 
@@ -885,6 +891,9 @@ def test_the_frontier_command_reads_the_saved_sql_campaigns(tmp_path, capsys):
         ({"trials": {"val": 2.5}}, "trials"),
         ({"trials": {"prod": 3}}, "'prod'"),
         ({"objective": "speed"}, "'speed'"),
+        ({"max_candidates": -1}, "max_candidates"),
+        ({"max_candidates": 2.5}, "max_candidates"),
+        ({"patience": "3"}, "patience"),
     ],
 )
 def test_a_wrong_setting_is_refused_before_anything_runs(tmp_path, settings, message):
@@ -918,6 +927,39 @@ def test_a_campaign_refuses_tasks_that_make_its_result_wrong(tmp_path):
     with pytest.raises(ValueError, match=r"more than one split.*stone again"):
         campaign(t, scripted([]), tmp_path / "run")
     assert not (tmp_path / "run").exists()
+
+
+def test_a_spending_limit_needs_an_adapter_that_reports_costs(tmp_path):
+    # Without a known cost the runs would be free, and the limit would never stop them.
+    t, out = target(tmp_path), tmp_path / "run"
+    start = start_at(tmp_path, SEED + "COST = None\n")
+    kw = {"trials": ONCE, "seed": start, "test": False}
+    with pytest.raises(ValueError, match=r"max_usd cannot limit .* cost_usd"):
+        campaign(t, scripted([]), out, **kw, max_usd=5.0)
+    assert not (out / "candidates/000/val").exists()  # it stops before it has paid for these
+    assert campaign(t, scripted([]), out, **kw)["finished"]
+    with pytest.raises(ValueError, match="max_usd cannot limit"):  # a limit that comes later
+        campaign(t, scripted([]), out, **kw, max_usd=5.0)
+    (start / "harness.py").write_text(SEED + "COST = 0.0\n")  # a model of your own
+    assert campaign(t, scripted([]), tmp_path / "free", **kw, max_usd=5.0)["finished"]
+
+
+def test_another_improver_may_take_over_before_the_first_candidate(tmp_path):
+    # A wrong name of a model must not cost the runs of the start twice.
+    t, out = target(tmp_path), tmp_path / "run"
+    assert not campaign(t, command(["false"]), out, trials=ONCE)["finished"]
+    r = campaign(t, scripted([write(REVERSE, "reverse")]), out, trials=ONCE, test=False)
+    assert r["final"] == "001"
+    assert json.loads((out / "campaign.json").read_text())["improver"] == {"kind": "scripted"}
+    with pytest.raises(ValueError, match="different improver"):
+        campaign(t, command(["true"]), out, trials=ONCE)
+
+
+def test_the_improver_of_a_campaign_that_has_ended_stays_on_record(tmp_path):
+    t, out = target(tmp_path), tmp_path / "run"
+    assert campaign(t, scripted([]), out, trials=ONCE)["finished"]  # without any candidate
+    with pytest.raises(ValueError, match="different improver"):
+        campaign(t, command(["true"]), out, trials=ONCE)
 
 
 def test_an_interrupted_split_continues_with_the_missing_tasks(tmp_path):
@@ -1009,6 +1051,45 @@ def test_the_files_that_a_harness_writes_stay_out_of_the_campaign(tmp_path):
     assert not [*tmp_path.rglob("log.txt")]
 
 
+def test_every_trial_gets_a_new_copy_of_the_harness(tmp_path):
+    # Otherwise a harness that saves its answers is free from the second trial on.
+    t, found = target(tmp_path), []
+
+    def adapt(harness: Path):
+        def run_tasks(tasks, trial):
+            found.append((trial, *files(harness)))
+            yield from logging(harness)(tasks, trial)
+
+        return run_tasks
+
+    t.adapter = adapt
+    campaign(t, scripted([]), tmp_path / "run", trials={"dev": 3}, test=False)
+    assert {trial for trial, *_ in found} >= {0, 1, 2}
+    assert {tuple(names) for _, *names in found} == {("harness.py",)}
+
+
+def test_the_improver_is_not_told_where_the_campaign_is(tmp_path):
+    # The validation runs are in that folder, and an improver may be able to read any file.
+    t, out, seen = target(tmp_path), tmp_path / "run", []
+
+    def adapt(harness: Path):
+        def run_tasks(tasks, trial):
+            for e in adapter(harness)(tasks, trial):
+                e.error = f'File "{harness / "harness.py"}", line 2: KeyError'
+                e.extra = {"trace": [str(harness)]}
+                yield e if e.task_id == "stone" else replace(e, error=None)
+
+        return run_tasks
+
+    def look(workspace: Path) -> Proposal:
+        seen.append("".join((workspace / p).read_text() for p in files(workspace)))
+        return Proposal(note=write(REVERSE, "reverse")(workspace / "harness"))
+
+    t.adapter = adapt
+    campaign(t, look, out, trials=ONCE, test=False)
+    assert 'harness.py", line 2: KeyError' in seen[0] and str(out) not in seen[0]
+
+
 def test_an_interrupted_start_continues_when_the_harness_writes_files(tmp_path):
     t, out = target(tmp_path), tmp_path / "run"
     stop = interrupted("000", "val")
@@ -1076,11 +1157,17 @@ def test_a_target_that_cannot_work_is_refused_before_anything_is_written(tmp_pat
     assert not out.exists()
 
 
-def test_a_campaign_inside_its_starting_harness_is_refused(tmp_path):
+def test_a_campaign_inside_a_folder_that_it_copies_is_refused(tmp_path):
     t = target(tmp_path)
     with pytest.raises(ValueError, match="inside the starting harness"):
         campaign(t, scripted([]), t.seed / "runs" / "1", trials=ONCE)
     assert [*files(t.seed)] == ["harness.py"]
+    # The improver would read the validation runs there.
+    t.reference = tmp_path / "project"
+    t.reference.mkdir()
+    with pytest.raises(ValueError, match="inside the reference"):
+        campaign(t, scripted([]), t.reference / "runs" / "1", trials=ONCE)
+    assert [*files(t.reference)] == []
 
 
 def test_the_test_tasks_stay_unscored_when_the_same_campaign_asks_for_no_test(tmp_path):
@@ -1105,26 +1192,39 @@ def test_an_error_keeps_its_slashes_when_the_current_folder_is_the_root(monkeypa
 # -- when the provider breaks runs ------------------------------------------------------------
 
 
-def refused(e: Episode) -> Episode:
-    return Episode(e.task_id, status="error", error="HTTP 503", infra_error=True)
+def refused(task_id: str) -> Episode:
+    return Episode(task_id, status="error", error="HTTP 503", infra_error=True)
 
 
-def flaky(broken):
+def gave_up(task_id: str) -> Episode:
+    """What an adapter returns that cannot tell an outage from a harness that fails."""
+    return Episode(task_id, error="exit code 1: HTTP 503")
+
+
+def raised(task_id: str) -> Episode:
+    raise ConnectionError("HTTP 503")
+
+
+def flaky(broken, answer=refused):
     """The adapter, with a provider that refuses a run when ``broken(harness, task, trial)``."""
 
     def adapt(harness: Path):
         def run_tasks(tasks, trial):
             for task, e in zip(tasks, adapter(harness)(tasks, trial), strict=True):
-                yield refused(e) if broken(harness, task, trial) else e
+                yield answer(task.id) if broken(harness, task, trial) else e
 
         return run_tasks
 
     return adapt
 
 
+@pytest.mark.filterwarnings("ignore:harness '00")
+@pytest.mark.parametrize("answer", [refused, gave_up, raised])
 @pytest.mark.parametrize("infra", ["fail", "drop"])
 @pytest.mark.parametrize("since", ["000 dev", "000 val", "001 dev", "001 val", "000 test"])
-def test_an_outage_stops_the_campaign_and_the_same_call_continues_it(tmp_path, slept, infra, since):
+def test_an_outage_stops_the_campaign_and_the_same_call_continues_it(
+    tmp_path, slept, answer, infra, since
+):
     provider, asked, (cid, split) = {"down": False, "back": False}, [], since.split()
 
     def broken(harness, task, trial):
@@ -1137,7 +1237,7 @@ def test_an_outage_stops_the_campaign_and_the_same_call_continues_it(tmp_path, s
         return Proposal(write(REVERSE, "reverse")(workspace / "harness"), cost_usd=1.0)
 
     t, out = target(tmp_path), tmp_path / "run"
-    t.usecase, t.adapter = usecase(infra=infra), flaky(broken)
+    t.usecase, t.adapter = usecase(infra=infra), flaky(broken, answer)
     r = campaign(t, paid, out, trials=ONCE)
     assert not r["finished"] and "test" not in r and not (out / "result.json").exists()
     assert f"of candidate {cid} on {split}" in r["stopped"] and "HTTP 503" in r["stopped"]
@@ -1147,6 +1247,89 @@ def test_an_outage_stops_the_campaign_and_the_same_call_continues_it(tmp_path, s
     assert r["finished"] and r["final"] == "001" and len(asked) == 1
     assert r["test"]["000"]["success"] == 0.25 and r["test"]["001"]["success"] == 1.0
     assert regrade(t.usecase, out)["final"] == "001"
+
+
+def test_an_outage_that_begins_inside_a_set_of_runs_is_no_failure_of_the_harness(tmp_path, slept):
+    asked = []
+
+    def broken(harness, task, trial):
+        if is_candidate(harness, "001"):
+            asked.append(task.id)
+        return len(asked) > 3 and not slept  # it is over after the first pause
+
+    t, out = target(tmp_path), tmp_path / "run"
+    t.adapter = flaky(broken, gave_up)
+    r = campaign(t, scripted([write(REVERSE, "reverse")]), out, trials=ONCE)
+    assert r["final"] == "001" and slept == [10]
+    assert read_ledger(out)[1]["dev"]["success"] == 1
+    assert asked[:9] == [*WORDS["dev"], *WORDS["dev"][3:]]  # what had ended did not run again
+
+
+def test_runs_that_nobody_has_judged_yet_run_again_after_an_interruption(tmp_path):
+    # Ctrl-C, while the starting harness shows that the provider is down.
+    state = {"down": False, "back": False}
+
+    def adapt(harness: Path):
+        def run_tasks(tasks, trial):
+            for e in adapter(harness)(tasks, trial):
+                state["down"] |= is_candidate(harness, "001")
+                down = state["down"] and not state["back"]
+                if down and not is_candidate(harness, "001"):
+                    raise KeyboardInterrupt
+                yield gave_up(e.task_id) if down else e
+
+        return run_tasks
+
+    t, out = target(tmp_path), tmp_path / "run"
+    t.adapter = adapt
+    with pytest.raises(KeyboardInterrupt):
+        campaign(t, scripted([write(REVERSE, "reverse")]), out, trials=ONCE)
+    state["back"] = True
+    campaign(t, scripted([write(REVERSE, "reverse")]), out, trials=ONCE)
+    assert read_ledger(out)[1]["dev"]["success"] == 1
+
+
+def test_the_start_must_run_every_lost_task_before_a_candidate_has_failed_them(tmp_path, slept):
+    # The provider refuses the start one task of six, so it does not work yet.
+    down = []
+
+    def broken(harness, task, trial):
+        candidate = is_candidate(harness, "001")
+        down.extend([1] * candidate)
+        return candidate or (bool(down) and task.id == "table")
+
+    t, out = target(tmp_path), tmp_path / "run"
+    t.adapter = flaky(broken)
+    r = campaign(t, scripted([write(REVERSE, "reverse")]), out, trials=ONCE)
+    assert not r["finished"] and len(read_ledger(out)) == 1 and slept == [10, 60, 600]
+
+
+def test_a_saved_reply_does_not_show_that_the_provider_works(tmp_path, slept):
+    saved, down = {}, []
+
+    def adapt(harness: Path):
+        code = (harness / "harness.py").read_text()
+
+        def run_tasks(tasks, trial):
+            for e in adapter(harness)(tasks, trial):
+                down.extend([1] * is_candidate(harness, "001"))
+                key = code, e.task_id, trial
+                yield saved.get(key, refused(e.task_id)) if down else saved.setdefault(key, e)
+
+        return run_tasks
+
+    t, out = target(tmp_path), tmp_path / "run"
+    t.adapter = adapt
+    r = campaign(t, scripted([write(REVERSE, "reverse")]), out, trials=ONCE)
+    assert not r["finished"] and len(read_ledger(out)) == 1
+
+
+def test_a_harness_that_the_provider_always_refuses_has_failed(tmp_path, slept):
+    t, out = target(tmp_path), tmp_path / "run"
+    t.adapter = flaky(lambda harness, task, trial: is_candidate(harness, "001"))
+    r = campaign(t, scripted([write(REVERSE, "too long a prompt")]), out, trials=ONCE)
+    assert r["finished"] and read_ledger(out)[1]["dev"]["success"] == 0 and slept == [10]
+    assert "base's 0.33; runs that broke and were repeated: 12 |" in report(t.usecase, out)
 
 
 def test_a_run_that_breaks_a_few_times_is_repeated_until_it_ends(tmp_path, slept):
@@ -1167,6 +1350,7 @@ def test_a_run_that_breaks_a_few_times_is_repeated_until_it_ends(tmp_path, slept
     # The third try of one run follows a run of the start that ends, so the fourth needs no pause.
     assert slept == [10, 60]
     assert not any(e["infra_error"] for e in saved_runs(out / "candidates/000/val"))
+    assert "the starting harness; runs that broke and were repeated: 4 |" in report(t.usecase, out)
 
 
 def saved_runs(folder: Path) -> list[dict]:
@@ -1197,10 +1381,76 @@ def test_a_candidate_that_does_not_load_fails_and_the_campaign_goes_on(tmp_path,
     assert regrade(t.usecase, out)["entries"][1]["agrees"]
 
 
+@pytest.mark.filterwarnings("ignore:harness '001'")
+@pytest.mark.parametrize(
+    ("result", "error"),
+    [("return 5", "reply is 5; use text"), ("raise SystemExit('no reply')", "SystemExit")],
+)
+def test_a_candidate_that_returns_no_text_or_exits_has_failed(tmp_path, result, error):
+    t, out = target(tmp_path), tmp_path / "run"
+    steps = [write(f"def reply(word):\n    {result}\n", "x"), write(REVERSE, "reverse")]
+    campaign(t, scripted(steps), out, trials=ONCE)
+    assert [row["decision"] for row in read_ledger(out)] == ["seed", "screened", "adopt"]
+    assert all(error in e["error"] for e in saved_runs(out / "candidates/001/dev"))
+
+
+def test_a_reason_with_a_bar_stays_in_its_cell(tmp_path):
+    t, out = target(tmp_path), tmp_path / "run"
+    t.validate = lambda harness: (
+        ["it runs a | b"] * (REVERSE in (harness / "harness.py").read_text())
+    )
+    campaign(t, scripted([write(REVERSE, "reverse")]), out, trials=ONCE)
+    assert r"| it runs a \| b |" in report(t.usecase, out)
+
+
+def test_a_candidate_that_exits_when_validate_loads_it_is_invalid(tmp_path):
+    def loads(harness: Path) -> list[str]:
+        exec((harness / "harness.py").read_text(), {})
+        return []
+
+    steps = [write("raise SystemExit('usage: harness.py WORD')\n", "no guard for main()")]
+    t, out = target(tmp_path, validate=loads), tmp_path / "run"
+    campaign(t, scripted(steps), out, trials=ONCE, test=False)
+    assert read_ledger(out)[1]["decision"] == "invalid"
+    assert "usage: harness.py WORD" in read_ledger(out)[1]["reasons"][0]
+
+
+def test_an_adapter_that_returns_nothing_is_an_error_and_no_failed_run(tmp_path):
+    t = target(tmp_path)
+    t.adapter = lambda harness: lambda tasks, trial: None
+    with pytest.raises(TypeError, match="returned None, not its episodes"):
+        campaign(t, scripted([]), tmp_path / "run", trials=ONCE)
+
+
+@pytest.mark.filterwarnings("ignore:harness '00")
+def test_a_harness_that_raises_now_and_then_gets_no_second_try(tmp_path, slept):
+    # Repeated until they end, these runs would look like those of a harness that never raises.
+    tried, seen = set(), []
+
+    def crash_once(harness: Path):
+        def run_tasks(tasks, trial):
+            for e in adapter(harness)(tasks, trial):
+                run = is_candidate(harness, "001"), e.task_id, trial
+                if e.task_id in ("stone", "river") and run not in tried:
+                    tried.add(run)
+                    raise KeyError("answer")
+                yield e
+
+        return run_tasks
+
+    def improver(workspace: Path) -> Proposal:
+        seen.append((workspace / "feedback" / "dev.md").read_text())
+        return Proposal(note=write(REVERSE, "reverse")(workspace / "harness"))
+
+    t, out = target(tmp_path), tmp_path / "run"
+    t.adapter = crash_once
+    campaign(t, improver, out, trials=ONCE, max_candidates=1)
+    assert "KeyError('answer')" in seen[0] and slept == []
+    assert read_ledger(out)[1]["dev"]["success"] == pytest.approx(4 / 6)
+
+
 @pytest.mark.filterwarnings("ignore:harness '00")
 def test_a_harness_that_raises_on_one_task_has_failed_it(tmp_path, slept):
-    # The adapter lets the error through, so heldfixed takes it for a broken environment. The
-    # same harness runs other tasks at that time.
     crash = "    if word in ('table', 'plant'):\n        raise KeyError(word)\n"
     start = SEED.replace("    return", crash + "    return")
     t, out, seen = target(tmp_path), tmp_path / "run", []
@@ -1214,7 +1464,7 @@ def test_a_harness_that_raises_on_one_task_has_failed_it(tmp_path, slept):
     r = campaign(t, improver, out, trials={"dev": 1, "val": 5, "test": 1}, test=False)
     assert "KeyError('table')" in seen[0]
     assert [row["decision"] for row in read_ledger(out)] == ["seed", "adopt", "adopt"]
-    assert r["final"] == "002" and [*{*slept}] == [10]  # one pause for each set of runs
+    assert r["final"] == "002" and slept == []
 
 
 def test_a_starting_harness_that_never_runs_stops_the_campaign_at_once(tmp_path, slept):
@@ -1223,6 +1473,15 @@ def test_a_starting_harness_that_never_runs_stops_the_campaign_at_once(tmp_path,
     with pytest.warns(UserWarning, match="SyntaxError"):
         r = campaign(t, scripted([]), out, trials=ONCE)
     assert not r["finished"] and "SyntaxError" in r["stopped"] and slept == []
+
+
+def test_a_campaign_refuses_a_guardrail_that_its_start_has_no_value_for(tmp_path):
+    # No run of the start passes, so nothing can be compared with its cost per success.
+    t, out = target(tmp_path), tmp_path / "run"
+    t.usecase = usecase(guardrails={"cost_per_success": ("<=", 1.0)})
+    start = start_at(tmp_path, "def reply(word):\n    return ''\n")
+    with pytest.raises(ValueError, match="cost_per_success is unknown for the starting harness"):
+        campaign(t, scripted([write(REVERSE, "reverse")]), out, trials=ONCE, seed=start)
 
 
 @pytest.mark.parametrize("rule", ["objective", "guardrails", "gates"])

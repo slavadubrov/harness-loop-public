@@ -178,6 +178,26 @@ def test_the_key_can_be_in_a_file(workspace, api, monkeypatch, tmp_path):
     assert openai_agent()(workspace).error is None
 
 
+@pytest.mark.parametrize("line", ["OPENAI_API_KEY=", 'OPENAI_API_KEY=""', "OPENAI_API_KEY= # none"])
+def test_an_empty_key_does_not_take_the_next_line(monkeypatch, tmp_path, line):
+    # That line is another secret, and it would go to the API.
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env.local").write_text(f"{line}\nDATABASE_PASSWORD=do-not-send\n")
+    with pytest.raises(ValueError, match="set OPENAI_API_KEY"):
+        openai_agent()
+    (tmp_path / ".env").write_text("OPENAI_API_KEY = from-the-other-file\n")
+    openai_agent()
+
+
+def test_a_reply_that_makes_no_sense_is_an_error_that_keeps_the_cost(workspace, api):
+    replies, _ = api
+    replies += [reply(call("read_file", path="TASK.md"), tokens=(1000, 0))]
+    replies += [reply({"type": "function_call", "name": "read_file"})]
+    p = openai_agent("gpt-6.2-sol")(workspace)
+    assert "KeyError('call_id')" in p.error and p.cost_usd == pytest.approx(0.002 + 0.0003)
+
+
 def test_the_tools_read_search_and_list(workspace):
     denied = []
 
@@ -232,6 +252,8 @@ def test_no_tool_leaves_the_workspace(workspace):
         ("edit_file", '{"path": "harness/harness.py", "old_text": "", "new_text": "x"}'),
         ("grep_files", '{"pattern": "("}'),
         ("grep_files", '{"pattern": 7}'),
+        ("grep_files", '{"pattern": "a{99999999999}"}'),  # an OverflowError
+        ("read_file", "[" * 100_000),  # a RecursionError
     ],
 )
 def test_a_call_that_cannot_work_is_answered(workspace, name, arguments):

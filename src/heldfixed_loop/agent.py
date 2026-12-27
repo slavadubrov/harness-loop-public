@@ -95,8 +95,9 @@ def openai_agent(
                     }
                     for call in calls
                 ]
-        except RuntimeError as exc:
-            proposal.error = scrub(str(exc))[-500:]
+        except Exception as exc:  # here, and not in the campaign, the cost is known
+            text = str(exc) if isinstance(exc, RuntimeError) else repr(exc)
+            proposal.error = scrub(text)[-500:]
         return proposal
 
     return Described(
@@ -233,7 +234,7 @@ def use(name: str, arguments: str, root: Path, denied: list[str]) -> str:
     except _Outside:
         denied.append(f"{name} {json.dumps(local(values, root))}")
         return f"Refused: {name} may not do that. Use the tools you have, inside the workspace."
-    except (OSError, TypeError, ValueError, re.error) as exc:
+    except Exception as exc:
         return f"Error: {exc}".replace(f"{root}/", "").replace(str(root), ".")
 
 
@@ -245,7 +246,9 @@ def _key() -> str:
     texts = [f"OPENAI_API_KEY={os.environ.get('OPENAI_API_KEY', '')}"]
     texts += [p.read_text("utf-8") for p in (Path(".env.local"), Path(".env")) if p.is_file()]
     for text in texts:
-        line = r"^\s*(?:export\s+)?OPENAI_API_KEY\s*=\s*['\"]?([^\s'\"]+)"
+        # No \s before the key: it also matches the end of the line, and the next line may be
+        # another secret.
+        line = r"^[ \t]*(?:export[ \t]+)?OPENAI_API_KEY[ \t]*=[ \t]*['\"]?([^\s'\"#][^\s'\"]*)"
         if found := re.search(line, text, re.MULTILINE):
             return found[1]
     raise ValueError("set OPENAI_API_KEY in the environment, in .env.local or in .env")

@@ -37,7 +37,6 @@ MARK = {
     "inconclusive": "inconclusive",
     "screened": "screened on dev",
     "invalid": "invalid",
-    "error": "error",
 }
 UNVERIFIED = "unverified"  # the rule asks for validation runs that the campaign did not make
 Entry = dict[str, Any]
@@ -86,20 +85,24 @@ class _Replay:
     def entry(self, row: Row) -> Entry:
         """One candidate. ``agrees`` is None when it has no runs to decide with."""
         cid, parent = row["id"], row["parent"]
-        runs = self.runs[cid] = {}
+        runs, repeated = {}, 0
+        self.runs[cid] = runs
         for split in ("dev", "val"):
             folder = run_folder(self.out, cid, split)
             if is_complete(folder):
                 runs[split] = self.graded(folder, cid, split)
+                resumed = read_manifest(folder).get("resumed", [])
+                repeated += sum(at["repeated"].get(cid, 0) for at in resumed)
             elif row[split] is not None or parent is None:
                 raise ValueError(f"missing {split} runs: {folder}")
         entry = {"row": row, "decision": row["decision"], "comparison": None, "agrees": None}
+        entry["repeated"] = repeated
         entry |= {split: summarize(gs, self.usecase.metrics) for split, gs in runs.items()}
         if "dev" in runs:
             entry |= self._decision(cid, parent) if parent else {"decision": "seed"}
             if entry["decision"] != UNVERIFIED:
                 entry["agrees"] = entry["decision"] == row["decision"]
-        elif row["decision"] not in ("invalid", "error"):
+        elif row["decision"] != "invalid":
             raise ValueError(f"candidate {cid}: missing development episodes")
         return entry
 
@@ -107,19 +110,22 @@ class _Replay:
         """What the campaign would decide now about a candidate that it scored."""
         if parent not in self.runs:
             raise ValueError(f"candidate {cid}: missing parent {parent}")
-        new, old = self.runs[cid], self.runs[parent]
+        new, old = self.runs[cid], dict(self.runs[parent])
         objective, level = self.config["objective"], self.config["level"]
+        # With a latency objective the base ran again next to the candidate.
+        folder = self.out / "candidates" / cid
+        if is_complete(folder / "dev-base"):  # harness-loop made none
+            old["dev"] = self.graded(folder / "dev-base", parent, "dev")
         dev = [summarize(runs["dev"], self.usecase.metrics) for runs in (new, old)]
         if self.config["screen"] and (why := screened(objective, *dev)):
             return {"decision": "screened", "reason": why}
         if "val" not in new:
             why = "the current screen requires validation; no validation runs exist"
             return {"decision": UNVERIFIED, "reason": why}
-        base = old["val"]
-        if objective.startswith("latency"):  # the base ran again next to the candidate
-            base = self.graded(self.out / "candidates" / cid / "val-base", parent, "val")
+        if objective.startswith("latency"):
+            old["val"] = self.graded(folder / "val-base", parent, "val")
         c, strict = (
-            compare(self.usecase, base, new["val"], step=True, level=lv, objective=objective)
+            compare(self.usecase, old["val"], new["val"], step=True, level=lv, objective=objective)
             for lv in (level, _strict_level(level, len(self.rows) - 1))
         )
         return {"decision": c.decision, "comparison": c, "strict": strict.decision}
@@ -269,6 +275,8 @@ def _candidate(e: Entry) -> list[str]:
         lo, hi = e["val"]["success_ci"]
         val = f"{e['val']['success']:.2f} ({lo:.2f} to {hi:.2f})"
     why = e.get("reason") or "; ".join(c.reasons if c else row["reasons"])
+    if e["repeated"]:
+        why += f"; runs that broke and were repeated: {e['repeated']}"
     return [
         row["id"],
         row["parent"] or "",
@@ -276,7 +284,7 @@ def _candidate(e: Entry) -> list[str]:
         val,
         _difference(c) if c else "",
         _mark(e) + remark,
-        " ".join(why.split()).replace("|", "\\|"),
+        " ".join(why.split()),
     ]
 
 

@@ -7,11 +7,13 @@ import sqlite3
 import subprocess
 import sys
 from collections import Counter
+from email.message import Message
 from itertools import pairwise
+from urllib.error import HTTPError, URLError
 
 import pytest
 
-from examples.sql_desk import target
+from examples.sql_desk import runner, target
 from examples.sql_desk.shop import build
 from examples.sql_desk.tasks import QUESTIONS
 from heldfixed_loop import files
@@ -177,6 +179,37 @@ def test_openai_cost_and_reference_without_shop_source(tmp_path, monkeypatch):
         assert "--" not in ddl and "CREATE TABLE shop_meta" in ddl
     finally:
         db.close()
+
+
+@pytest.mark.parametrize(
+    ("body", "provider", "broken"),
+    [
+        ("return model.complete(question)", HTTPError("", 503, "", Message(), None), True),
+        ("return model.complete(question)", URLError("no route"), True),
+        ("return model.complete(question)", TimeoutError("no answer"), True),
+        # The rest is the fault of the harness, whatever the text of its error says.
+        ("return model.complete(question)", HTTPError("", 400, "", Message(), None), False),
+        ("raise RuntimeError('HTTP 503 from model endpoint')", None, False),
+        ("model.deadline = 0\n    return model.complete(question)", None, False),
+    ],
+)
+def test_only_the_model_client_says_that_the_provider_failed(
+    tmp_path, monkeypatch, body, provider, broken
+):
+    def urlopen(request, timeout):
+        raise provider
+
+    def in_this_process(command, **kw):
+        runner.main(*command[3:])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "none")
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    monkeypatch.setattr(target.subprocess, "run", in_this_process)
+    (tmp_path / "desk.py").write_text(f"def answer(question, db, model):\n    {body}\n")
+    [e] = target.adapter(tmp_path)([target.USECASE.tasks[0]], 0)
+    assert e.error and e.infra_error is broken
 
 
 def test_the_evaluator_leaves_no_database_behind(tmp_path):

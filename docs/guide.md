@@ -28,11 +28,6 @@ def validate(harness):
     return problems
 ```
 
-The adapter gets a new copy of the harness for every set of runs. What the harness writes there is
-deleted afterwards, so no run sees what an earlier one wrote, and the improver does not see it
-either. Put a trace of the run in `Episode.extra`: the improver reads it, and it is often what shows
-why a task failed.
-
 Before it spends anything, `campaign` checks its settings and the tasks. It refuses tasks that
 would make the result wrong, such as one input in both `dev` and `test`, and fewer than 6
 independent validation tasks. Run `heldfixed lint --usecase my_tasks` to see these errors and
@@ -41,19 +36,48 @@ weaker findings.
 If a check needs a judge, call `heldfixed.judge` in the adapter, before it returns the episodes.
 Its verdicts are then saved with the runs, and a report does not ask the judge again.
 
+### What the adapter returns
+
+| What happened | The episode |
+| --- | --- |
+| The run ended | `reply`, `cost_usd` and what else you measure |
+| The harness failed: an exit code, an exception, no answer in time | `error="..."`: a failed run |
+| The provider failed: no connection, HTTP 429 or 503 | `infra_error=True` and the `error`: the run is repeated |
+
+An exception that leaves the adapter is a failed run too. Return `cost_usd` for every run, and 0.0
+for a free one: `max_usd` and every rule on cost need it.
+
+Decide about `infra_error` and `cost_usd` with something that the harness cannot change, such as a
+gateway or the client that your adapter passes in. Otherwise an improver can write a harness that
+calls its own failures an outage, or that reports no cost.
+
+Every trial gets a new copy of the harness, in a temporary folder outside the campaign. The copy is
+deleted afterwards, so no trial sees what another one wrote, and the improver does not see it
+either. The tasks of one trial share the copy. If that matters, copy the folder again for every
+task.
+
+`trial` makes samples different. The campaign also uses numbers above the trials that you asked
+for, so do not use it as an index.
+
+Put a trace of the run in `Episode.extra`. The improver reads it, and it is often what shows why a
+task failed.
+
 ## The improver
 
 | Improver | What it is |
 | --- | --- |
-| `claude_code(model, budget_usd=2.0)` | Claude Code in its restricted mode: `--backend claude` |
+| `claude_code(model, budget_usd=1.5)` | Claude Code in its restricted mode: `--backend claude` |
 | `openai_agent(model, reasoning_effort="medium", budget_usd=1.5)` | An agent on the OpenAI Responses API with five file tools: `--backend openai`, the default |
 | `command(["my-agent", "--yes"])` | Any command. It starts in the workspace: `--improver "my-agent --yes"` |
 | `scripted([step, step])` | Prepared changes, for tests or to score harnesses that you wrote yourself |
 
-`budget_usd` limits one proposal. An improver that reaches a limit has failed: the campaign stops,
-and its unfinished change is not scored. The first two can only read and edit files in the
-workspace, and the ledger records every attempt to leave it. A command runs with your permissions
-and its cost is unknown, so put it in a sandbox of your own.
+`budget_usd` and `timeout`, in seconds, limit one proposal. An improver that reaches a limit has
+failed: the campaign stops, and its unfinished change is not scored. The first two can only read
+and edit files in the workspace, and the ledger records every attempt to leave it.
+
+A command runs with your permissions and its cost is unknown, so put it in a sandbox of your own.
+The time limit ends the command, and not the programs that it started: let a shell script start
+your agent with `exec`.
 
 An improver is a function that takes the workspace and returns a `Proposal`. You can write one:
 
@@ -126,8 +150,9 @@ use case. With few test tasks the answer is often inconclusive, even after steps
 Before the first step, the starting harness runs on the validation tasks a second time. If it
 passes more or fewer runs than the first time by more than chance, something other than the harness
 changes the results: the environment keeps state between runs, or the provider changed the model.
-The campaign then stops. Another objective, such as cost, must not differ either. Chance alone stops
-about 1 campaign in 500.
+The campaign then stops. Another objective, such as cost, must not differ either. In simulations,
+chance alone stopped about 1 campaign in 1,000, and up to 1 in 200 with cost or latency as the
+objective.
 
 ### How often it is right
 
@@ -157,7 +182,7 @@ the use case. The other choices are `latency_p50`, `latency_p95`, `calls_per_tas
 - The development runs must show a lower value and no lower success.
 - A step is kept when the whole interval of the metric lies below 0.
 - Latency depends on the load at the provider. With a latency objective, the current harness runs
-  on the validation tasks again next to each candidate, which doubles these runs.
+  again next to each candidate, which doubles these runs.
 - A campaign that lowers cost does not stop when no development task fails.
 
 `--seed` starts from another folder than the target's, such as the harness that an earlier
@@ -193,15 +218,18 @@ before. Compare such a campaign with a normal one to see what the feedback adds.
 ## Costs and interruptions
 
 `max_usd` is checked before each proposal, so the last step can go over it. The runs on the test
-tasks cost extra. The totals include the noise check, the test runs and failed proposals, and
-they count unknown costs separately. They leave out the cost of runs that broke and were repeated,
-and of the few runs that check whether the provider works. The time of a set of runs includes the
-pauses between its parts.
+tasks cost extra. A campaign in which no run reports its cost refuses `max_usd`.
+
+The totals include the noise check, the test runs and failed proposals, and they count unknown costs
+separately. They leave out runs that broke and were repeated, the runs that check whether the
+provider works, and the step in progress when a campaign stops. The time of a set of runs includes
+the pauses between its parts.
 
 If a campaign is interrupted, call it again with the same arguments. Saved runs and proposals are
 not repeated. The use case, the settings, the improver and the versions of both libraries must be
 the same. Only `max_candidates`, `patience`, `max_usd`, `test` and the limits of the improver may
-change. Only one process may write to a campaign.
+change, and the improver itself while there is no candidate. Only one process may write to a
+campaign.
 
 If the improver fails, for example at a spending limit, the campaign stops before the test tasks
 are used. `result["finished"]` is then `False` and the command exits with 1. Run it again to
@@ -210,18 +238,21 @@ new.
 
 ### Runs that break
 
-A run breaks when the adapter raises an exception or returns an episode with `infra_error=True`, for
-example because the provider is overloaded. That says nothing about the harness, so the campaign
-runs the task again, after 10 seconds, 1 minute and 10 minutes. If it still breaks, the campaign
-stops, with `finished` False. The same call continues it later. No other run is repeated.
+A run with `infra_error=True` says nothing about the harness, so the campaign repeats it, after 10
+seconds, 1 minute and 10 minutes. If it still breaks, the campaign stops, with `finished` False. The
+same call continues it later. No other run is repeated.
 
-A harness can also break its own runs, for example with a syntax error. To find out, the campaign
-lets the starting harness repeat a task that it has run before. If the same runs of the candidate
-break before and after that, they count as failed.
+An adapter cannot always tell who broke a run. The starting harness has ended tasks before, so the
+campaign uses it to find out:
 
-It is better when the adapter catches the errors of the harness and returns an episode with `error`
-and the cost. The run then counts as failed at once. If the cost of a run is unknown, no gate,
-guardrail or objective on cost can be decided.
+- **Runs failed.** The starting harness repeats three tasks. If it ends none of them, the provider
+  is down, and the failed runs are repeated like broken ones. Otherwise they stay failed. An
+  outage that is over by then is not seen: return `infra_error=True` for it.
+- **The same runs broke twice.** The starting harness repeats their tasks. If it ends all of them,
+  and these runs of the candidate break once more, the harness breaks them itself, for example with
+  a prompt that is too long. They have failed.
+
+The report says how many runs of each candidate broke and were repeated.
 
 ## What is on disk
 
@@ -234,6 +265,7 @@ runs/first/
     patch.diff, NOTE.md      what changed, and why in the words of the improver
     seen/                    what the improver was shown
     dev/, val/               the runs, as heldfixed saves them
+    dev-base/, val-base/     the current harness at the same time, for a latency objective
   candidates/000/val-again/  the second runs of the noise check
   noise.json                 the result of the noise check
   test/000/, test/003/       the first and the last harness on the test tasks

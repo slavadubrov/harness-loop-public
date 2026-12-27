@@ -93,7 +93,7 @@ def _target(args: argparse.Namespace) -> Target:
 
 
 def _improver(args: argparse.Namespace) -> Improver:
-    if args.improver:
+    if args.improver is not None:
         return command(shlex.split(args.improver))
     if args.backend == "claude":
         return claude_code(args.model or "sonnet", budget_usd=args.step_budget_usd)
