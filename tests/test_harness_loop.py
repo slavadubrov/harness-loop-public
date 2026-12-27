@@ -69,6 +69,14 @@ def write(code: str, note: str):
     return step
 
 
+@pytest.mark.parametrize("budget", [float("nan"), float("inf"), -1])
+def test_bad_budget_stops_before_scoring(tmp_path, budget):
+    out = tmp_path / "run"
+    with pytest.raises(ValueError, match="max_usd"):
+        campaign(target(tmp_path), scripted([]), out, max_usd=budget)
+    assert not out.exists()
+
+
 def test_a_campaign_adopts_a_real_improvement_and_drops_the_rest(tmp_path):
     steps = [
         write(SEED + "\n", "a blank line"),

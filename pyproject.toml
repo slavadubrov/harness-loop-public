@@ -7,7 +7,7 @@ license = "MIT"
 requires-python = ">=3.12"
 # PyPI has a different package named harness-evals.
 dependencies = [
-    "harness-evals @ git+https://github.com/slavadubrov/harness-evals@df614932c37795cf7795bd58f374e858610e10cd",
+    "harness-evals @ git+https://github.com/slavadubrov/harness-evals@9fa22b61bcff489b1538f49128b785131ea662d9",
 ]
 
 [project.scripts]
@@ -17,7 +17,7 @@ harness-loop = "harness_loop.cli:main"
 Source = "https://github.com/slavadubrov/harness-loop-public"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.6"]
+dev = ["pyrefly", "skylos", "pytest>=8.3", "ruff>=0.6"]
 
 [build-system]
 requires = ["hatchling"]
@@ -38,3 +38,6 @@ extend-exclude = ["examples/sql_desk/campaigns", "build"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.uv]
+exclude-newer = "7 days"

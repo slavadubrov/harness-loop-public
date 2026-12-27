@@ -15,6 +15,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import math
 import shutil
 import tempfile
 import time
@@ -226,6 +227,8 @@ def campaign(
     An improver that fails (an outage, a spending limit) stops the campaign at once, with
     the error in ``<out>/errors.jsonl`` and the test tasks unscored; resume it later.
     """
+    if max_usd is not None and (not math.isfinite(max_usd) or max_usd < 0):
+        raise ValueError("max_usd must be finite and nonnegative")
     out = Path(out)
     n = TRIALS | (trials or {})
     for split in n:

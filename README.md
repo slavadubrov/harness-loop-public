@@ -1,5 +1,14 @@
 # harness-loop
 
+![Decide whether a proposed change helps. Candidate, evaluation, decision.](docs/workflow.svg)
+
+With [uv](https://docs.astral.sh/uv/) and Make, run these commands from the repository root. Python 3.14 is the default. The example reads a saved campaign. Use trusted Python modules when running a target.
+
+```sh
+make setup
+uv run --locked harness-loop show - examples/sql_desk/campaigns/run-1
+```
+
 A small Python library that improves an agent harness in a closed loop, with the model
 held fixed. An improver, by default a coding agent, edits a copy of the harness. The
 evaluator, [harness-evals](https://github.com/slavadubrov/harness-evals), scores the
