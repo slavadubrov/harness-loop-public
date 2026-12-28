@@ -6,6 +6,7 @@ import json
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from heldfixed import Episode, UseCase
@@ -25,9 +26,17 @@ def read_json(path: Path) -> dict[str, Any]:
 def write_text(path: Path, text: str) -> None:
     """Replace the file only after all of it is written. Text from a model may hold half of an
     emoji, which UTF-8 cannot write: that becomes its escape, which JSON reads back."""
-    new = path.with_name(path.name + ".tmp")
-    new.write_text(text, "utf-8", "backslashreplace")
-    new.replace(path)
+    with NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        errors="backslashreplace",
+        dir=path.parent,
+        delete_on_close=False,
+    ) as stream:
+        stream.write(text)
+        # Close before renaming on Windows. The context removes the file on failure.
+        stream.close()
+        Path(stream.name).replace(path)
 
 
 def write_json(path: Path, data: Mapping[str, Any]) -> None:
