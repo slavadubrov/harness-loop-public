@@ -430,7 +430,7 @@ wheels = [
 [[package]]
 name = "heldfixed"
 version = "0.10.0"
-source = { git = "https://github.com/slavadubrov/heldfixed?rev=67bc187cbcde0f0a2eefd9d3c6b7d3ccb9d9ab0d#67bc187cbcde0f0a2eefd9d3c6b7d3ccb9d9ab0d" }
+source = { git = "https://github.com/slavadubrov/heldfixed?rev=0aea70122ac2b0767c48b6a2acf352b19a4e072e#0aea70122ac2b0767c48b6a2acf352b19a4e072e" }
 
 [[package]]
 name = "heldfixed-loop"
@@ -450,7 +450,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "heldfixed", git = "https://github.com/slavadubrov/heldfixed?rev=67bc187cbcde0f0a2eefd9d3c6b7d3ccb9d9ab0d" }]
+requires-dist = [{ name = "heldfixed", git = "https://github.com/slavadubrov/heldfixed?rev=0aea70122ac2b0767c48b6a2acf352b19a4e072e" }]
 
 [package.metadata.requires-dev]
 dev = [
