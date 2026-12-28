@@ -17,7 +17,7 @@ types:
 	uv run --locked pyrefly check
 
 scan:
-	SKYLOS_NO_TELEMETRY=1 uv run --locked skylos . -a --gate --no-upload --no-clipboard --format concise --exclude-folder examples/sql_desk/campaigns
+	SKYLOS_NO_TELEMETRY=1 uv run --locked skylos . --exclude .skylos/cache -a --gate --no-upload --no-clipboard --format concise --exclude-folder examples/sql_desk/campaigns
 
 test:
 	uv run --locked pytest -n auto

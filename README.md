@@ -1,5 +1,7 @@
 # heldfixed-loop
 
+![A candidate is tested against the current harness before the decision is recorded.](docs/workflow.svg)
+
 Improve an agent harness in a closed loop, with the model held fixed.
 
 A harness is the code around a model: its prompts, tools and control flow. In each step an
