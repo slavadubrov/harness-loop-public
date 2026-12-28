@@ -1,6 +1,6 @@
 # heldfixed-loop
 
-![A candidate is tested against the current harness before the decision is recorded.](docs/workflow.svg)
+![A candidate is tested against the current harness before the decision is recorded.](https://raw.githubusercontent.com/slavadubrov/heldfixed-loop/main/docs/workflow.svg)
 
 Improve an agent harness in a closed loop, with the model held fixed.
 

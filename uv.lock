@@ -430,7 +430,11 @@ wheels = [
 [[package]]
 name = "heldfixed"
 version = "0.10.0"
-source = { git = "https://github.com/slavadubrov/heldfixed?rev=0aea70122ac2b0767c48b6a2acf352b19a4e072e#0aea70122ac2b0767c48b6a2acf352b19a4e072e" }
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/21/a4/94bd922a3e41a6e236c374ed47b51138b82c7850a3f1f562904192e91586/heldfixed-0.10.0.tar.gz", hash = "sha256:a2c8d5bdc4d1e82dee538a6df1c34a6154748528b28d48625c38cee066f7650b", size = 117790, upload-time = "2026-12-28T12:44:23.166Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e4/41/a880e83f1ee06c603ce34286e271a6c4185ad753408cc312aa69f2bdb7b9/heldfixed-0.10.0-py3-none-any.whl", hash = "sha256:0cd49dafd1ad76625a3fe995fc797d7000818e1f637da9f22af8e43fa2cd9ea3", size = 63717, upload-time = "2026-12-28T12:44:22.173Z" },
+]
 
 [[package]]
 name = "heldfixed-loop"
@@ -450,7 +454,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "heldfixed", git = "https://github.com/slavadubrov/heldfixed?rev=0aea70122ac2b0767c48b6a2acf352b19a4e072e" }]
+requires-dist = [{ name = "heldfixed", specifier = ">=0.10,<0.11" }]
 
 [package.metadata.requires-dev]
 dev = [

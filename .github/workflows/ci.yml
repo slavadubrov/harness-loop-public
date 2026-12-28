@@ -46,7 +46,6 @@ jobs:
       - name: The wheel works alone on the oldest Python
         run: |
           uv venv --no-project --python 3.12 /tmp/clean
-          uv export --locked --no-dev --no-emit-project --no-hashes > /tmp/needs.txt
-          uv pip install --python /tmp/clean -r /tmp/needs.txt dist/*.whl
+          uv pip install --python /tmp/clean dist/*.whl
           /tmp/clean/bin/heldfixed-loop --version
           /tmp/clean/bin/heldfixed-loop report examples.sql_desk.target:TARGET examples/sql_desk/campaigns/run-2

@@ -22,12 +22,10 @@ the loop changes, run `uv run python docs/simulate.py` and update the table in `
 
 Once, before the first release:
 
-1. Remove `[tool.uv.sources]` from `pyproject.toml` and run `uv lock`. Until `heldfixed` is on PyPI,
-   that section takes it from GitHub. An installed package does not read it.
-2. Sign in to [PyPI](https://pypi.org) and open *Your account, Publishing*.
-3. Under *Add a new pending publisher*, choose GitHub and enter: project `heldfixed-loop`, owner
+1. Sign in to [PyPI](https://pypi.org) and open *Your account, Publishing*.
+2. Under *Add a new pending publisher*, choose GitHub and enter: project `heldfixed-loop`, owner
    `slavadubrov`, repository `heldfixed-loop`, workflow `publish.yml`, environment `pypi`.
-4. In the GitHub repository, open *Settings, Environments*, create `pypi`, and add yourself as a
+3. In the GitHub repository, open *Settings, Environments*, create `pypi`, and add yourself as a
    required reviewer. No password or token is stored anywhere.
 
 For every release:
