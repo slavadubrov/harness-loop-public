@@ -46,9 +46,6 @@ include = ["src", "docs", "CHANGELOG.md"]  # the tests need the example, which i
 exclude-newer = "7 days"
 exclude-newer-package = { heldfixed = false }  # the author's own package
 
-[tool.uv.sources]
-heldfixed = { git = "https://github.com/slavadubrov/heldfixed", rev = "0aea70122ac2b0767c48b6a2acf352b19a4e072e" }
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

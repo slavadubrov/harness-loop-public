@@ -3,7 +3,7 @@
 The version follows [semantic versioning](https://semver.org). Before 1.0, a minor version may
 change the interface.
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-28)
 
 `harness-loop` is now `heldfixed-loop`, because another project has the name `harnessloop` on PyPI.
 It uses [`heldfixed`](https://github.com/slavadubrov/heldfixed), the successor of `harness-evals`.
@@ -61,6 +61,7 @@ Fixed:
 - `--improver "my-agent 'two words'"` split the quoted argument.
 - A file tool call that could not work, such as writing to a folder, stopped the campaign. The agent
   now gets the error and can correct it.
+- Saving a file of a campaign overwrote a file next to it that had the same name plus `.tmp`.
 - `--level 95` or a negative `--max-usd` was accepted. Such a campaign failed only after it had paid
   for the first runs.
 

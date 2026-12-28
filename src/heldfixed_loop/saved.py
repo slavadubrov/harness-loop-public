@@ -6,8 +6,8 @@ import json
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Any
+from uuid import uuid4
 
 from heldfixed import Episode, UseCase
 from heldfixed.runner import EPISODES, MANIFEST, load, read_manifest
@@ -26,17 +26,13 @@ def read_json(path: Path) -> dict[str, Any]:
 def write_text(path: Path, text: str) -> None:
     """Replace the file only after all of it is written. Text from a model may hold half of an
     emoji, which UTF-8 cannot write: that becomes its escape, which JSON reads back."""
-    with NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        errors="backslashreplace",
-        dir=path.parent,
-        delete_on_close=False,
-    ) as stream:
-        stream.write(text)
-        # Close before renaming on Windows. The context removes the file on failure.
-        stream.close()
-        Path(stream.name).replace(path)
+    new = path.with_name(f".{uuid4().hex}.tmp")  # tempfile's files are readable by their owner only
+    try:
+        with new.open("x", encoding="utf-8", errors="backslashreplace") as stream:
+            stream.write(text)
+        new.replace(path)
+    finally:
+        new.unlink(missing_ok=True)
 
 
 def write_json(path: Path, data: Mapping[str, Any]) -> None:
