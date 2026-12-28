@@ -1,4 +1,6 @@
-.PHONY: setup format lint types scan test check
+.PHONY: setup format lint types scan test check build reports
+
+CAMPAIGNS := $(wildcard examples/sql_desk/campaigns/*)
 
 setup:
 	uv sync --locked
@@ -15,9 +17,20 @@ types:
 	uv run --locked pyrefly check
 
 scan:
-	SKYLOS_NO_TELEMETRY=1 uv run --locked skylos . -a --gate --no-upload --no-clipboard --format concise
+	SKYLOS_NO_TELEMETRY=1 uv run --locked skylos . --exclude .skylos/cache -a --gate --no-upload --no-clipboard --format concise --exclude-folder examples/sql_desk/campaigns
 
 test:
-	uv run --locked pytest -q
+	uv run --locked pytest -n auto
 
 check: lint types scan test
+
+build:
+	rm -rf dist
+	uv build
+
+reports: $(CAMPAIGNS:%=%/REPORT.md)
+
+examples/sql_desk/campaigns/%/REPORT.md: FORCE
+	uv run --locked heldfixed-loop report examples.sql_desk.target:TARGET $(@D) > /dev/null
+
+FORCE:

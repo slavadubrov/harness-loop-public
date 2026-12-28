@@ -49,6 +49,7 @@ def main(harness: str, tasks: str, out: str, trial: str) -> None:
     api_key = _api_key()
     sys.path.insert(0, harness)  # the harness may be more than one file
     spec = importlib.util.spec_from_file_location("desk", Path(harness) / "desk.py")
+    assert spec and spec.loader
     desk = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(desk)
     task_list = json.loads(Path(tasks).read_text())
@@ -67,7 +68,7 @@ def main(harness: str, tasks: str, out: str, trial: str) -> None:
         sql, error, began = None, None, time.perf_counter()
         try:
             sql = desk.answer(task["question"], db, model)
-        except Exception as exc:  # noqa: BLE001 - any failure of the harness is recorded
+        except Exception as exc:
             error = repr(exc).replace(str(Path.home()), "~")[:300]
         finally:
             db.close()
@@ -75,6 +76,7 @@ def main(harness: str, tasks: str, out: str, trial: str) -> None:
             "id": task["id"],
             "sql": sql if isinstance(sql, str) else None,
             "error": error,
+            "provider_failed": model.provider_failed,
             "log": db.log,
             "latency_s": time.perf_counter() - began,
             "calls": model.calls,

@@ -1,15 +1,22 @@
 """The SQL desk's questions can be graded: every reference query runs read-only and fixes
 one answer, and the three splits have the same shape. No model is called."""
 
+import os
 import re
 import sqlite3
+import subprocess
+import sys
 from collections import Counter
+from email.message import Message
+from itertools import pairwise
+from urllib.error import HTTPError, URLError
 
 import pytest
 
-from examples.sql_desk import target
+from examples.sql_desk import runner, target
 from examples.sql_desk.shop import build
 from examples.sql_desk.tasks import QUESTIONS
+from heldfixed_loop import files
 
 SPLITS = {"dev": 24, "val": 36, "test": 36}
 LEVELS = {"easy", "medium", "hard"}
@@ -74,7 +81,7 @@ def sort_keys(q, shop):
 @each(lambda q: q.ordered or " LIMIT " in q.sql)
 def test_no_tie_decides_the_answer(q, shop):
     keys = sort_keys(q, shop)
-    pairs = list(zip(keys, keys[1:], strict=False))
+    pairs = list(pairwise(keys))
     # In an ordered answer no two neighbours may tie, the row past the LIMIT included. In
     # a top N that is compared as a set, only the cut-off matters.
     assert all(a != b for a, b in (pairs if q.ordered else pairs[-1:])), keys
@@ -125,18 +132,27 @@ def test_seed_harness_is_valid():
 
 
 def test_a_column_can_move_only_if_it_moves_in_every_row():
-    from harness_evals import Episode
+    from heldfixed import Episode
 
     q = target.BY_ID["test-kitchen-list-vs-lowest-paid"]
     rows, _, _ = target.run_sql(q.sql)
     swapped = [[name, low, price] for name, price, low in rows]
 
     def passes(answer):
-        return target.USECASE.grade([Episode(q.id, extra={"rows": answer})])[0].passed
+        return target.USECASE.grade([Episode(q.id, actions=[], extra={"rows": answer})])[0].passed
 
     assert passes(rows) and passes(swapped)
     swapped[0] = rows[0]
     assert not passes(swapped)
+
+
+def test_a_new_campaign_shows_the_reference_that_the_saved_ones_showed():
+    """The reference is a file of the example. The target once wrote it when it was imported, and
+    two processes that did so at the same time deleted it for each other."""
+    folder = target.HERE / "reference"
+    seen = target.HERE / "campaigns" / "run-1" / "candidates" / "001" / "seen" / "reference"
+    assert target.TARGET.reference == folder
+    assert files(folder) == files(seen)
 
 
 def test_openai_cost_and_reference_without_shop_source(tmp_path, monkeypatch):
@@ -163,3 +179,42 @@ def test_openai_cost_and_reference_without_shop_source(tmp_path, monkeypatch):
         assert "--" not in ddl and "CREATE TABLE shop_meta" in ddl
     finally:
         db.close()
+
+
+@pytest.mark.parametrize(
+    ("body", "provider", "broken"),
+    [
+        ("return model.complete(question)", HTTPError("", 503, "", Message(), None), True),
+        ("return model.complete(question)", URLError("no route"), True),
+        ("return model.complete(question)", TimeoutError("no answer"), True),
+        # The rest is the fault of the harness, whatever the text of its error says.
+        ("return model.complete(question)", HTTPError("", 400, "", Message(), None), False),
+        ("raise RuntimeError('HTTP 503 from model endpoint')", None, False),
+        ("model.deadline = 0\n    return model.complete(question)", None, False),
+    ],
+)
+def test_only_the_model_client_says_that_the_provider_failed(
+    tmp_path, monkeypatch, body, provider, broken
+):
+    def urlopen(request, timeout):
+        raise provider
+
+    def in_this_process(command, **kw):
+        runner.main(*command[3:])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "none")
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    monkeypatch.setattr(target.subprocess, "run", in_this_process)
+    (tmp_path / "desk.py").write_text(f"def answer(question, db, model):\n    {body}\n")
+    [e] = target.adapter(tmp_path)([target.USECASE.tasks[0]], 0)
+    assert e.error and e.infra_error is broken
+
+
+def test_the_evaluator_leaves_no_database_behind(tmp_path):
+    grade = "from examples.sql_desk.target import run_sql; print(run_sql('SELECT 1'))"
+    here = {**os.environ, "TMPDIR": str(tmp_path), "TEMP": str(tmp_path)}
+    done = subprocess.run([sys.executable, "-c", grade], env=here, capture_output=True, text=True)
+    assert done.stdout == "([[1]], None, False)\n" and not done.stderr
+    assert not [*tmp_path.iterdir()]
