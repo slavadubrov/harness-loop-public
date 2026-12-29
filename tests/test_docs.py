@@ -4,7 +4,9 @@ import inspect
 import os
 import re
 import shlex
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_loop import usecase
@@ -41,6 +43,7 @@ def test_the_python_runs(name, tmp_path, monkeypatch):
         return {"finished": True, "stopped": "", "final": "000", "test": {"000": {"success": 1}}}
 
     monkeypatch.setattr(heldfixed_loop, "campaign", campaign)
+    monkeypatch.setitem(sys.modules, "my_tasks", SimpleNamespace(USECASE=usecase()))
     here = {"USECASE": usecase(), "edit_with_my_agent": lambda task, harness: "a note"}
     exec(compile(blocks(name, "python"), name, "exec"), here)
     if name == "README.md":

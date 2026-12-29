@@ -85,6 +85,7 @@ from pathlib import Path
 from heldfixed import Episode
 
 from heldfixed_loop import Target
+from my_tasks import USECASE  # your tasks, each with split="dev", "val" or "test"
 
 
 def adapter(harness: Path):
