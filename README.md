@@ -1,24 +1,70 @@
 # heldfixed-loop
 
-![A candidate is tested against the current harness before the decision is recorded.](https://raw.githubusercontent.com/slavadubrov/heldfixed-loop/main/docs/workflow.svg)
-
-Improve an agent harness in a closed loop, with the model held fixed.
+Let a coding agent improve the harness of your LLM agent, and keep only the changes that help on
+tasks it cannot see.
 
 A harness is the code around a model: its prompts, tools and control flow. In each step an
 improver, usually a coding agent, edits a copy of the harness.
-[heldfixed](https://github.com/slavadubrov/heldfixed) runs the copy on tasks that the improver
-cannot see. A rule keeps the change or drops it, and a ledger records every candidate.
+[heldfixed](https://github.com/slavadubrov/heldfixed) runs the copy on hidden tasks with the same
+model, and a fixed rule keeps the change or drops it. It is for engineers who have an agent and
+tasks with checks, and who want a program to write and test the fixes. The article
+[Closing the loop](https://slavadubrov.com/blog/2026/11/26/closing-the-loop-agent-harness/)
+explains the method.
 
-- The improver reads what failed on the development tasks. The validation tasks decide whether
-  a change stays. The test tasks are scored once, at the end.
-- A change stays only if its gain is larger than the difference between repeated runs, and only
-  if it breaks no task.
-- The improver can be Claude Code, a small agent on the OpenAI API, any command, or your own
-  function.
-- An interrupted campaign continues where it stopped. A report is rebuilt from the saved runs
-  without calling a model.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slavadubrov/heldfixed-loop/main/docs/diagrams/one-kept-change.dark.svg">
+  <img alt="Asked how many orders are pending, the starting harness makes one model call, searches for the status 'pending' and finds 0 orders, because no order has that status. The harness that the loop kept reads the stored values, asks the model which one is meant, searches for 'pending_payment' and finds 22, the right answer. On 36 questions that the improver never saw, the start passes 63 of 108 runs and the kept harness 97." src="https://raw.githubusercontent.com/slavadubrov/heldfixed-loop/main/docs/diagrams/one-kept-change.svg" width="840">
+</picture>
 
-## Install
+## Read a finished campaign
+
+This repository holds six campaigns with every run. You need
+[uv](https://docs.astral.sh/uv/) and no API key:
+
+```bash
+git clone https://github.com/slavadubrov/heldfixed-loop
+cd heldfixed-loop
+uv run heldfixed-loop show examples/sql_desk/campaigns/run-1
+```
+
+It prints one line for each candidate: the decision, the success on the validation tasks, and the
+start of the improver's note.
+
+```text
+000  start            val 0.77
+001  screened on dev  val   -   The harness now uses bounded, read-only queries to discover ...
+002  adopted          val 0.98  Added a post-draft check for text literals in SQL comparisons ...
+```
+
+Put `002` at the end of the command to read that change: the reason for the decision, the whole
+note and the diff. The file
+[`REPORT.md`](https://github.com/slavadubrov/heldfixed-loop/blob/main/examples/sql_desk/campaigns/run-1/REPORT.md) of the campaign has all
+its numbers.
+
+## How a campaign runs
+
+You split your tasks into three sets. The improver reads the development runs, the validation runs
+decide which changes stay, and the test runs measure the result at the end.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slavadubrov/heldfixed-loop/main/docs/diagrams/six-minutes.dark.svg">
+  <img alt="Campaign run-1 on a time scale of six minutes. The start passes 49 of 72 development runs and 83 of 108 validation runs, twice. The improver writes candidate 001, which passes 0 of 72 development runs and is dropped before validation. Candidate 002 passes 72 of 72, then 106 of 108 validation runs, and is kept. The loop stops, because no development question fails. On the test questions the start passes 63 of 108 runs and candidate 002 passes 97." src="https://raw.githubusercontent.com/slavadubrov/heldfixed-loop/main/docs/diagrams/six-minutes.svg" width="840">
+</picture>
+
+Candidate 001 looked for the stored values with `pragma_table_info`. The database of the example
+refuses that call and counts it as an attempt to write, so all 72 runs failed. Candidate 002 used an
+allowed query.
+
+The figure does not show these rules:
+
+- A candidate that changes nothing, repeats an earlier one or fails your own check is dropped
+  without a run.
+- A change stays only if it passes more validation runs than chance explains, and breaks no task.
+- The loop also stops after 8 candidates, after 3 in a row that were not kept, or at your spending
+  limit. All three numbers are options.
+- An interrupted campaign continues when you give the same command again.
+
+## Use it on your harness
 
 ```bash
 pip install heldfixed-loop    # or: uv add heldfixed-loop
@@ -26,9 +72,8 @@ pip install heldfixed-loop    # or: uv add heldfixed-loop
 
 It needs Python 3.12 or later. Its only dependency is `heldfixed`, which has none.
 
-## Use it
-
-Give the tasks of a [use case](https://github.com/slavadubrov/heldfixed#use-it) the splits `dev`,
+Give the tasks of a
+[use case](https://github.com/slavadubrov/heldfixed#evaluate-your-own-harness) the splits `dev`,
 `val` and `test`, and put the harness in a folder of its own. Describe both in `my_target.py`:
 
 ```python
@@ -69,7 +114,11 @@ TARGET = Target(
 
 The guide says
 [what an adapter returns](https://github.com/slavadubrov/heldfixed-loop/blob/main/docs/guide.md#what-the-adapter-returns)
-when the provider fails. Then start a campaign, and read what it did:
+when the provider fails.
+
+You pay for the runs of your harness and for the improver. The default improver is an agent on the
+OpenAI API and needs `OPENAI_API_KEY`. `--backend claude` starts Claude Code instead, and
+`--improver` any command. Start a campaign, and read what it did:
 
 ```bash
 heldfixed-loop run my_target:TARGET runs/first --backend claude --max-usd 20
@@ -77,6 +126,8 @@ heldfixed-loop show runs/first            # the ledger, one line per candidate
 heldfixed-loop show runs/first 003        # one candidate: the decision, the note, the diff
 heldfixed-loop report my_target:TARGET runs/first    # REPORT.md again, from the saved runs
 ```
+
+The limit in dollars is checked before each step, so the last step and the test runs can go over it.
 
 The same from Python:
 
@@ -89,27 +140,12 @@ if result["finished"]:  # an outage or a failed improver stops it before the tes
     print(result["test"]["000"]["success"], result["test"][result["final"]]["success"])
 ```
 
-## One step
-
-1. The improver gets a folder with a copy of the harness, the development tasks that fail, and
-   the notes and decisions of earlier candidates. It edits the copy and writes a note.
-2. A candidate that changes nothing, repeats an earlier one, or fails your own check is dropped
-   without a run.
-3. The candidate runs on the development tasks. If it does not pass more runs than the current
-   harness, it is dropped.
-4. The candidate runs on the validation tasks, and `heldfixed` compares it with the current
-   harness. If the change is kept, the next step starts from it.
-
-The loop stops after a number of candidates, after several in a row that were not kept, at a
-spending limit, or when no development task fails. Then the first and the last harness run on
-the test tasks, and `heldfixed` decides whether the gain also holds on other tasks.
-
-## An example with saved runs
+## What the saved campaigns show
 
 The harness in
 [`examples/sql_desk`](https://github.com/slavadubrov/heldfixed-loop/tree/main/examples/sql_desk)
-answers questions about a shop's data with SQL. Six campaigns are saved with every run, so you
-can read them and rebuild their reports without an API key.
+answers questions about a shop's data with SQL. Its page explains each campaign, and how to run one
+yourself for about $1.
 
 | Campaign | Candidates | Kept | On the test tasks, from start to end |
 | --- | --- | --- | --- |
@@ -119,16 +155,20 @@ can read them and rebuild their reports without an API key.
 | `cost-1`: lower the cost | 8 | 7 | $0.00186 to $0.00137 per question, success stays at 1.00; 36 questions are too few to rule out a loss |
 | `latency-1`: lower the latency | 3 | 0 | no change |
 
+## Limits
+
+- A small gain needs many validation runs. In a simulation with 36 validation tasks and 3 runs each,
+  the loop kept 25% of the useful changes and none of the harmful ones. With 100 tasks and 5 runs it
+  kept 57%.
+- The validation score of the last harness is too high, because it was chosen by that score. Read
+  its test score.
+- The code of a candidate runs with your permissions. Use a container if you do not trust it.
+
 ## Documentation
 
-- [Guide](https://github.com/slavadubrov/heldfixed-loop/blob/main/docs/guide.md): the target,
-  improvers, decisions and how often they are right, objectives, costs, files, limits
-- [SQL desk](https://github.com/slavadubrov/heldfixed-loop/blob/main/examples/sql_desk/README.md):
-  the example and what its campaigns show
-- [Changelog](https://github.com/slavadubrov/heldfixed-loop/blob/main/CHANGELOG.md): this
-  library was called `harness-loop` before 0.5
-
-`heldfixed-loop` is the companion library of Part 5 of the
-[Recursive Harness Engineering](https://slavadubrov.com/blog/) articles.
+- [Guide](https://github.com/slavadubrov/heldfixed-loop/blob/main/docs/guide.md): targets, improvers, decisions, costs, files
+- [SQL desk](https://github.com/slavadubrov/heldfixed-loop/blob/main/examples/sql_desk/README.md): what the campaigns show
+- [Changelog](https://github.com/slavadubrov/heldfixed-loop/blob/main/CHANGELOG.md): the library was `harness-loop` before 0.5
+- [Contributing](https://github.com/slavadubrov/heldfixed-loop/blob/main/CONTRIBUTING.md): the setup and `make check`
 
 MIT licence.

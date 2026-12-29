@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="688" viewBox="0 0 840 688" role="img" preserveAspectRatio="xMidYMid meet" data-visual-system="byte-diagram-v2" data-theme="light" aria-labelledby="hfl-six-minutes-title hfl-six-minutes-desc" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">
+<title id="hfl-six-minutes-title">Campaign run-1 on a time scale: improver, development, validation and test questions</title><desc id="hfl-six-minutes-desc">The start passes 49 of 72 development runs and 83 of 108 validation runs, twice. The improver sees the failed runs of 8 questions and writes candidate 001. It passes 0 of 72 development runs, so it is dropped and never runs on the validation questions. Candidate 002 passes 72 of 72 and then 106 of 108 and is kept: 9 questions better, 0 worse. No development question fails, so the loop stops after 4 minutes 51 seconds. On the test questions the start passes 63 of 108 runs and candidate 002 passes 97.</desc>
+<style data-visual-system="byte-diagram-v2">* { animation: none !important; }</style>
+<defs><marker id="hfl-six-minutes-arrow-flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#17211B"/></marker><marker id="hfl-six-minutes-arrow-fail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#F2148E"/></marker></defs>
+<rect width="840" height="688" rx="14" fill="#F7F7F4"/>
+<text x="32" y="48" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700" fill="#17211B">Two candidates in six minutes: one dropped early, one kept</text><text x="32" y="72" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#59645E">Campaign run-1, time to scale. The improver cost $0.16, the 756 runs of the harness $1.00.</text>
+<path d="M82 170h156v491.7h-156Z" fill="#F2F2F5" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="88" y="114" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#17211B">Improver</text>
+<text x="88" y="134" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">a model that edits</text><text x="88" y="151" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">a copy of the harness</text>
+<path d="M242 170h188v491.7h-188Z" fill="#F2F2F5" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="248" y="114" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#17211B">Development</text>
+<text x="248" y="134" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">24 questions × 3 runs;</text><text x="248" y="151" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">the improver reads them</text>
+<path d="M434 170h188v491.7h-188Z" fill="#F2F2F5" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="440" y="114" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#17211B">Validation</text>
+<text x="440" y="134" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">36 questions × 3 runs; it</text><text x="440" y="151" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">reads only the decision</text>
+<path d="M626 170h188v491.7h-188Z" fill="#F2F2F5" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="632" y="114" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#17211B">Test</text>
+<text x="632" y="134" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">36 questions × 3 runs;</text><text x="632" y="151" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">used once, at the end</text>
+<text x="68" y="180.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">0:00</text>
+<path d="M74 176h8" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="258.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">1:00</text>
+<path d="M74 254h8" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="336.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">2:00</text>
+<path d="M74 332h8" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="414.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">3:00</text>
+<path d="M74 410h8" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="492.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">4:00</text>
+<path d="M74 488h8" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="570.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">5:00</text>
+<path d="M74 566h8" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="648.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">6:00</text>
+<path d="M74 644h8" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="248" y="177" width="176" height="27.900000000000002" rx="6" fill="#FFFFFF" stroke="#17211B" stroke-width="1.5"/>
+<text x="260" y="195.45" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#17211B">start: 49 of 72 pass</text>
+
+<rect x="440" y="208.2" width="176" height="39.6" rx="6" fill="#FFFFFF" stroke="#17211B" stroke-width="1.5"/>
+<text x="452" y="232.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#17211B">start: 83 of 108 pass</text>
+
+<rect x="440" y="251.10000000000002" width="176" height="39.6" rx="6" fill="#FFFFFF" stroke="#17211B" stroke-width="1.5"/>
+<text x="452" y="267.40000000000003" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#17211B">start again: 83 of 108</text>
+<text x="452" y="283.40000000000003" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B">the noise check passes</text>
+
+<path d="M248 191.6H104V287.7" fill="none" stroke="#17211B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hfl-six-minutes-arrow-flow)"/>
+<text x="118" y="225.4" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B">8 questions</text><text x="118" y="242.4" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B">fail</text>
+<rect x="88" y="292.7" width="144" height="46.1" rx="6" fill="#17211B" stroke="#17211B" stroke-width="1.5"/>
+<text x="100" y="312.25" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#F7F7F4">writes 001</text>
+<text x="100" y="328.25" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">$0.06</text>
+
+<path d="M232 319H336V335.8" fill="none" stroke="#17211B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hfl-six-minutes-arrow-flow)"/>
+<rect x="248" y="340.8" width="176" height="25.3" rx="6" fill="#FDECF5" stroke="#F2148E" stroke-width="2"/>
+<text x="260" y="357.95" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#17211B">001: 0 of 72</text>
+<path d="M403 348.45l10 10M413 348.45l-10 10" fill="none" stroke="#F2148E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M272 367.1V394.4H237" fill="none" stroke="#F2148E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hfl-six-minutes-arrow-fail)"/>
+<text x="284" y="389.20000000000005" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#C50E72">dropped: 0 is not</text><text x="284" y="406.20000000000005" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#C50E72">above 49</text>
+<rect x="440" y="367.1" width="176" height="32" rx="6" fill="#F7F7F4" stroke="#F2148E" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="452" y="387.6" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#C50E72">001 is not run here</text>
+<rect x="88" y="368.1" width="144" height="100.7" rx="6" fill="#17211B" stroke="#17211B" stroke-width="1.5"/>
+<text x="100" y="398.95000000000005" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#F7F7F4">writes 002</text>
+<text x="100" y="414.95000000000005" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">it knows that</text>
+<text x="100" y="430.95000000000005" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">001 scored 0</text>
+<text x="100" y="446.95000000000005" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">$0.10</text>
+
+<path d="M232 449H336V465.8" fill="none" stroke="#17211B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hfl-six-minutes-arrow-flow)"/>
+<rect x="248" y="470.8" width="176" height="33.1" rx="6" fill="#FFFFFF" stroke="#0B6B45" stroke-width="2"/>
+<text x="260" y="491.85" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#17211B">002: 72 of 72</text>
+<path d="M401.5 487.85l3.6 4.5l6.3 -9" fill="none" stroke="#0B6B45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M424 486.7H528V500.90000000000003" fill="none" stroke="#17211B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hfl-six-minutes-arrow-flow)"/>
+<rect x="440" y="505.90000000000003" width="176" height="47.4" rx="6" fill="#FFFFFF" stroke="#0B6B45" stroke-width="2"/>
+<text x="452" y="526.1" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#17211B">002: 106 of 108</text>
+<text x="452" y="542.1" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B">9 better, 0 worse</text>
+<path d="M593.5 522.1l3.6 4.5l6.3 -9" fill="none" stroke="#0B6B45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M616 534.8H720V551.6" fill="none" stroke="#17211B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hfl-six-minutes-arrow-flow)"/>
+<text x="640" y="494.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B">kept; the loop stops: no</text><text x="640" y="511.5" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B">development question fails</text>
+<rect x="632" y="556.6" width="176" height="42.2" rx="6" fill="#FFFFFF" stroke="#17211B" stroke-width="1.5"/>
+<text x="644" y="582.2" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#17211B">start: 63 of 108</text>
+
+<rect x="632" y="602.1" width="176" height="52.6" rx="6" fill="#FFFFFF" stroke="#0B6B45" stroke-width="2"/>
+<text x="644" y="624.9" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#17211B">002: 97 of 108</text>
+<text x="644" y="640.9" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B">13 better, 0 worse</text>
+<path d="M785.5 620.9l3.6 4.5l6.3 -9" fill="none" stroke="#0B6B45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
