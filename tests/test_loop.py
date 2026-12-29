@@ -346,7 +346,8 @@ def test_the_report_shows_test_success_by_tag(tmp_path):
     text = report(usecase(), out)
     assert "| Tag | Tasks | 000 | 001 |" in text
     assert "| new | 6 | 0.000 (" in text and "| same | 2 | 1.000 (" in text
-    assert "sensitivity check across 1 candidates: the same decisions" in text
+    assert "sensitivity check across 1 candidate: the same decisions" in text
+    assert "proposed 1 candidate and adopted 1." in text
 
 
 def test_a_refused_call_is_recorded_without_the_machines_directory_names(tmp_path):

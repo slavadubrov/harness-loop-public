@@ -29,16 +29,11 @@ from examples.sql_desk.runner import MODEL, REASONING_EFFORT, URL
 from examples.sql_desk.shop import Db, QueryError, build
 from examples.sql_desk.tasks import QUESTIONS, Q
 from heldfixed_loop import Target, scrub
+from heldfixed_loop.agent import PRICES
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 BY_ID = {q.id: q for q in QUESTIONS}
-# Official OpenAI API token rates (2026-11): (uncached_in, cached_in, cache_write, output).
-# Unknown models stay unpriced (None), never silently $0.00.
-PRICES: dict[str, tuple[float, float, float, float]] = {
-    "gpt-6.2-sol": (2e-6, 1e-7, 2.5e-6, 1e-5),
-    "gpt-6.1-terra": (1e-6, 5e-8, 1.25e-6, 5e-6),
-}
 ALLOWED = {"__future__", "collections", "dataclasses", "datetime", "difflib", "functools"}
 ALLOWED |= {"itertools", "json", "math", "re", "string", "textwrap", "typing"}
 
@@ -60,6 +55,7 @@ The harness may import only these standard modules: {allowed}.
 
 
 def _cost(row: dict) -> float | None:
+    """What a run cost in dollars. None when the price of the model is unknown: 0 would be wrong."""
     rates = PRICES.get(MODEL)
     if rates is None:
         return None

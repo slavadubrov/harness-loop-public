@@ -186,13 +186,13 @@ def _summary(usecase: UseCase, r: Mapping[str, Any]) -> Iterator[str]:
         f" {trials['test']} on test",
         f"Adoption rule: one step of a loop, intervals at {config['level']:.2%}"
         + (f"; objective `{objective}`" if objective != "success" else ""),
-        f"The campaign proposed {len(tried)} candidates and adopted {adopted}. "
+        f"The campaign proposed {_count(len(tried), 'candidate')} and adopted {adopted}. "
         f"Regrading supports {supported} on the recorded path.",
         f"Improver: ${costs['improver_usd']:.2f} in {costs['improver_seconds'] / 60:.1f} minutes."
-        + _unknown(costs["improver_unknown"], "attempts"),
+        + _unknown(costs["improver_unknown"], "attempt"),
         f"Evaluation: ${costs['eval_usd']:.4f} in {costs['eval_seconds'] / 60:.1f} minutes, for"
         f" {costs['eval_episodes'] - again - test} runs of candidates, {again} of the noise"
-        f" check and {test} on the test tasks." + _unknown(costs["eval_unknown"], "runs"),
+        f" check and {test} on the test tasks." + _unknown(costs["eval_unknown"], "run"),
         *_stop(r),
         *_noise(r["noise"]),
         *_strict(tried, config["level"]),
@@ -201,8 +201,12 @@ def _summary(usecase: UseCase, r: Mapping[str, Any]) -> Iterator[str]:
     yield "\n".join("- " + fact for fact in facts)
 
 
-def _unknown(n: int, what: str) -> str:
-    return f" The cost of {n} {what} is unknown and not included." if n else ""
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" + "s" * (n != 1)
+
+
+def _unknown(n: int, noun: str) -> str:
+    return f" The cost of {_count(n, noun)} is unknown and not included." if n else ""
 
 
 def _stop(r: Mapping[str, Any]) -> Iterator[str]:
@@ -237,7 +241,7 @@ def _strict(tried: Sequence[Entry], level: float) -> Iterator[str]:
         ]
         yield (
             f"With intervals at {_strict_level(level, len(tried)):.2%}, sensitivity check across"
-            f" {len(tried)} candidates: {', '.join(moved) or 'the same decisions'}"
+            f" {_count(len(tried), 'candidate')}: {', '.join(moved) or 'the same decisions'}"
         )
 
 

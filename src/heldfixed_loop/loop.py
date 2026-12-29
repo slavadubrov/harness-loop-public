@@ -295,6 +295,7 @@ class _Campaign:
         while True:
             episodes = self._run(cid, self.target.usecase, first, **settings)
             outage = False
+            # Case 1: runs failed. Does the starting harness still end some task now?
             if failed := [e for e in episodes if _failed(e)]:
                 # Broken until the answer is there: an interruption must not make them failures.
                 _mark(failed, True, episodes, folder)
@@ -303,12 +304,15 @@ class _Campaign:
             lost = [e for e in episodes if e.infra_error]
             if not lost:
                 return episodes
+            # Case 2: the same runs broke as last time, and the start ended their tasks in between.
+            # Then the harness breaks them itself.
             same, before = len(lost) == before and not outage, len(lost)
             if same and works:
                 _mark(lost, False, episodes, folder)
                 return episodes
             if works := same and all(self._start_ends(split, lost)):
                 continue
+            # Case 3: the provider is down. Wait and run them again, or stop after the last wait.
             # When the start never ended a run, a wrong key or adapter is likelier than an outage.
             never_ran = (cid, split) == ("000", "dev") and len(lost) == len(episodes)
             if never_ran or (wait := next(waits, None)) is None:
