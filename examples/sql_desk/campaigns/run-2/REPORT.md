@@ -4,12 +4,12 @@
 - Model held fixed: `gpt-6.2-sol`
 - Runs per task: 3 on development, 3 on validation, 3 on test
 - Adoption rule: one step of a loop, intervals at 95.00%
-- The campaign proposed 1 candidates and adopted 1. Regrading supports 1 on the recorded path.
+- The campaign proposed 1 candidate and adopted 1. Regrading supports 1 on the recorded path.
 - Improver: $0.08 in 0.9 minutes.
 - Evaluation: $1.0179 in 3.7 minutes, for 360 runs of candidates, 108 of the noise check and 216 on the test tasks.
 - Recorded stop: no development task fails
 - Noise check, two runs of the starting harness: success +0.01 (-0.01 to +0.03). The runs do not differ by more than chance.
-- With intervals at 95.00%, sensitivity check across 1 candidates: the same decisions
+- With intervals at 95.00%, sensitivity check across 1 candidate: the same decisions
 
 ## Every candidate
 
